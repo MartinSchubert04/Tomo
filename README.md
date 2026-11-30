@@ -1,5 +1,7 @@
 # Library
 
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/MartinSchubert04/Tomo/badges/coverage.json)](https://github.com/MartinSchubert04/Tomo/actions/workflows/coverage.yml)
+
 Self-hosted reader for **manga** and **books**, like TuMangaOnline but on your own server.
 The display name is provisional and lives only in [`brand.json`](brand.json).
 
