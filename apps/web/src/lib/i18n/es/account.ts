@@ -27,7 +27,7 @@ export default {
   "settings.readingHint": "Lo que usa el lector al abrir. Se guarda en este dispositivo (en el celu podés leer en cascada y en la PC paginado).",
   "settings.bookFlow": "Libros: pasar páginas",
   "settings.sources": "Fuentes",
-  "settings.sourcesHint": "Las fijadas van primero en Explorar, el inicio usa la primera y la búsqueda global busca en ellas.",
+  "settings.sourcesHint": "Las fijadas van primero en Explorar y en la búsqueda global, y el inicio usa la primera.",
   "settings.pinnedN": { one: "{n} fijada", other: "{n} fijadas" },
   "settings.sourceLangs": "Idiomas de las fuentes",
   "settings.sourceLangsHint": "Explorar, el inicio y la búsqueda global muestran solo fuentes en estos idiomas (las fijadas, siempre).",

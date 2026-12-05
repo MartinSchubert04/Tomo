@@ -25,10 +25,12 @@ use crate::{
     suwayomi::{manga_id, MangaDetail, Source, WorkCard},
 };
 
-/// Búsqueda global: fuentes en paralelo, tiempo por fuente y tope de fuentes sin elegir.
-const SEARCH_PARALLEL: usize = 6;
+/// Búsqueda global: fuentes en paralelo, tiempo por fuente y tope de fuentes por búsqueda. El tope
+/// alcanza para todas las fuentes de un idioma: con 12 quedaban afuera (por orden alfabético)
+/// MangaDex, ManhwaWeb o Mangas.in, justo las que tienen muchos manhwa.
+const SEARCH_PARALLEL: usize = 10;
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(15);
-const SEARCH_DEFAULT_MAX: usize = 12;
+const SEARCH_MAX: usize = 40;
 /// Búsquedas por fuente como mucho (lo escrito y otros títulos de la misma obra).
 const SEARCH_VARIANTS: usize = 3;
 /// Cuánto se espera a AniList al apretar Enter sin elegir una sugerencia.
@@ -165,21 +167,15 @@ struct SearchLine<'a> {
     error: Option<String>,
 }
 
-/// Qué fuentes usar sin `sources`: las fijadas por el usuario (`prefs.sources`) o las de español
-/// y "all", hasta 12.
+/// Qué fuentes usar sin `sources`: las fijadas por el usuario (`prefs.sources`) primero y después
+/// las de español y "all", hasta `SEARCH_MAX`. Fijar una fuente la adelanta, no achica la búsqueda
+/// (antes con una sola fijada se buscaba solo en esa y casi nada aparecía).
 fn default_sources(all: &[Source], pinned: &[String]) -> Vec<Source> {
-    if !pinned.is_empty() {
-        let set: HashSet<&str> = pinned.iter().map(String::as_str).collect();
-        let v: Vec<Source> = all.iter().filter(|s| set.contains(s.id.as_str())).cloned().collect();
-        if !v.is_empty() {
-            return v;
-        }
-    }
-    all.iter()
-        .filter(|s| matches!(s.lang.as_str(), "es" | "es-419" | "all"))
-        .take(SEARCH_DEFAULT_MAX)
-        .cloned()
-        .collect()
+    let pin_rank = |s: &Source| pinned.iter().position(|p| *p == s.id);
+    let mut v: Vec<&Source> = all.iter().filter(|s| pin_rank(s).is_some()).collect();
+    v.sort_by_key(|s| pin_rank(s));
+    v.extend(all.iter().filter(|s| pin_rank(s).is_none() && matches!(s.lang.as_str(), "es" | "es-419" | "all")));
+    v.into_iter().take(SEARCH_MAX).cloned().collect()
 }
 
 async fn search(State(s): State<AppState>, u: AuthUser, RawQuery(raw): RawQuery) -> ApiResult<Response> {
@@ -201,8 +197,15 @@ async fn search(State(s): State<AppState>, u: AuthUser, RawQuery(raw): RawQuery)
     let terms = search_terms(&text, &alts);
     let chosen: Vec<Source> = match q.sources.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
         Some(list) => {
-            let ids: HashSet<&str> = list.split(',').map(str::trim).collect();
-            all.iter().filter(|s| ids.contains(s.id.as_str())).cloned().collect()
+            // En el orden pedido (las fijadas primero arrancan primero).
+            let mut seen = HashSet::new();
+            list.split(',')
+                .map(str::trim)
+                .filter(|id| seen.insert(*id))
+                .filter_map(|id| all.iter().find(|s| s.id == id))
+                .take(SEARCH_MAX)
+                .cloned()
+                .collect()
         }
         None => {
             let pinned = library::pinned_sources(&s.db, u.user.id).await?;
@@ -235,8 +238,9 @@ async fn search(State(s): State<AppState>, u: AuthUser, RawQuery(raw): RawQuery)
                             match r {
                                 Ok((found, _)) => {
                                     any_ok = true;
+                                    // Sin título no sirve (HeavenManga devuelve uno vacío a cualquier búsqueda).
                                     for w in found {
-                                        if seen.insert(w.id.clone()) {
+                                        if !w.title.trim().is_empty() && seen.insert(w.id.clone()) {
                                             items.push(w);
                                         }
                                     }
@@ -356,8 +360,11 @@ mod tests {
         let all = vec![mk("1", "en"), mk("2", "es"), mk("3", "es-419"), mk("4", "all")];
         let ids: Vec<_> = default_sources(&all, &[]).into_iter().map(|s| s.id).collect();
         assert_eq!(ids, ["2", "3", "4"]);
+        // Las fijadas van primero (aunque sean de otro idioma), pero no reemplazan al resto.
         let ids: Vec<_> = default_sources(&all, &["1".into()]).into_iter().map(|s| s.id).collect();
-        assert_eq!(ids, ["1"]);
+        assert_eq!(ids, ["1", "2", "3", "4"]);
+        let ids: Vec<_> = default_sources(&all, &["3".into(), "1".into()]).into_iter().map(|s| s.id).collect();
+        assert_eq!(ids, ["3", "1", "2", "4"]);
     }
 }
 

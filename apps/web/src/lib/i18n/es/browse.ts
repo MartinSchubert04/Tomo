@@ -43,7 +43,7 @@ export default {
 
   "search.placeholder": "Buscar manga, manhwa o libros…",
   "search.title": "Buscá en todas tus fuentes",
-  "search.hint": "Se busca en tu biblioteca, en tus libros y en las fuentes fijadas (o las en español). Los resultados aparecen a medida que cada fuente contesta.",
+  "search.hint": "Se busca en tu biblioteca, en tus libros y en todas las fuentes de tus idiomas (las fijadas primero). Los resultados aparecen a medida que cada fuente contesta.",
   "search.mine": "En tu biblioteca y tus libros",
   "search.searching": { one: "Buscando… ({n} fuente respondió)", other: "Buscando… ({n} fuentes respondieron)" },
   "search.none": "Nada para “{q}”",

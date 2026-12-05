@@ -69,13 +69,13 @@ export function mainSource(list: Source[]): Source | null {
   return visibleSources(list)[0] ?? orderedSources(list)[0] ?? null;
 }
 
-/** Fuentes para la busqueda global: las fijadas o, sin fijadas, las de sus idiomas (12 como
- *  mucho, igual que el server). */
+/** Fuentes para la busqueda global: las fijadas primero y despues todas las de sus idiomas (40
+ *  como mucho, igual que el server). Fijar adelanta una fuente, no achica la busqueda: antes con
+ *  una sola fijada se buscaba solo en esa, y con el tope de 12 quedaban afuera MangaDex o
+ *  ManhwaWeb. */
 export function searchSources(list: Source[]): string[] {
-  const pinned = (session.prefs.sources ?? []).filter((id) => list.some((s) => s.id === id));
-  if (pinned.length) return pinned;
   return visibleSources(list)
-    .slice(0, 12)
+    .slice(0, 40)
     .map((s) => s.id);
 }
 

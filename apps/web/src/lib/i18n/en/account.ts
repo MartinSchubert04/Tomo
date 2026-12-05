@@ -28,7 +28,7 @@ export default {
   "settings.readingHint": "What the reader uses when it opens. Saved on this device (read in cascade on your phone and paged on the PC).",
   "settings.bookFlow": "Books: turn pages",
   "settings.sources": "Sources",
-  "settings.sourcesHint": "Pinned sources go first in Explore, Home uses the first one and global search searches them.",
+  "settings.sourcesHint": "Pinned sources go first in Explore and in global search, and Home uses the first one.",
   "settings.pinnedN": { one: "{n} pinned", other: "{n} pinned" },
   "settings.sourceLangs": "Source languages",
   "settings.sourceLangsHint": "Explore, home and global search only show sources in these languages (pinned ones always).",

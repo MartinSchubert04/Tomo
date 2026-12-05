@@ -43,7 +43,7 @@ export default {
 
   "search.placeholder": "Search manga, manhwa or books…",
   "search.title": "Search all your sources",
-  "search.hint": "Searches your library, your books and your pinned sources (or the Spanish ones). Results show up as each source answers.",
+  "search.hint": "Searches your library, your books and every source in your languages (pinned ones first). Results show up as each source answers.",
   "search.mine": "In your library and books",
   "search.searching": { one: "Searching… ({n} source answered)", other: "Searching… ({n} sources answered)" },
   "search.none": "Nothing for “{q}”",
