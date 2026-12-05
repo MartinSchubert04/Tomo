@@ -58,6 +58,17 @@
     return out;
   });
 
+  // Orden de las filas: arriba las que tienen un titulo que coincide con lo buscado (o un nombre
+  // alternativo); despues las que trajeron pocas cosas; despues las que trajeron mucho sin que nada
+  // coincida (DragonTranslation ignora la busqueda y siempre devuelve lo mismo); al final las
+  // vacias y las que fallaron. `sort` es estable: entre iguales, el orden en que contestaron.
+  function score(g: SearchGroup): number {
+    if (!g.items.length) return g.error ? 4 : 3;
+    const terms = [q, ...alsoAs].map((x) => norm(x.trim())).filter((x) => x.length >= 2);
+    if (g.items.some((w) => terms.some((n) => norm(w.title).includes(n)))) return 0;
+    return g.items.length <= 10 ? 1 : 2;
+  }
+
   async function run(term: string, alts: string[]) {
     ctrl?.abort();
     q = term.trim();
@@ -80,8 +91,6 @@
         q,
         (g) => {
           if (c.signal.aborted) return;
-          // Las que traen resultados arriba; las vacias y con error, al final.
-          const score = (x: SearchGroup) => (x.items.length ? 0 : x.error ? 2 : 1);
           groups = [...groups, g].sort((a, b) => score(a) - score(b));
         },
         c.signal,
