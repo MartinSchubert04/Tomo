@@ -7,19 +7,23 @@ plugins {
 
 // El nombre y el color salen de brand.json y la versión de apps/web/package.json: no hay que
 // tocar nada acá al cambiar el nombre ni al subir la versión (CLAUDE.md).
+// Se leen con `providers.fileContents` para que la caché de configuración se invalide cuando cambian.
 val repo = rootProject.projectDir.resolve("../..")
-@Suppress("UNCHECKED_CAST")
-val brand = JsonSlurper().parse(repo.resolve("brand.json")) as Map<String, Any>
-@Suppress("UNCHECKED_CAST")
-val web = JsonSlurper().parse(repo.resolve("apps/web/package.json")) as Map<String, Any>
+fun json(path: String): Map<String, Any> {
+    val text = providers.fileContents(layout.projectDirectory.file(repo.resolve(path).canonicalPath)).asText.get()
+    @Suppress("UNCHECKED_CAST")
+    return JsonSlurper().parseText(text) as Map<String, Any>
+}
+val brand = json("brand.json")
+val web = json("apps/web/package.json")
 val version = web["version"] as String
 val (major, minor, patch) = version.split(".").map { it.toInt() }
 
 // Firma del release: keystore.properties (fuera del repo) con storeFile, storePassword, keyAlias
 // y keyPassword. Sin ese archivo el release sale firmado con la clave de debug.
 val keystore = Properties().apply {
-    val f = rootProject.file("keystore.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
+    val f = rootProject.layout.projectDirectory.file("keystore.properties")
+    providers.fileContents(f).asText.orNull?.let { load(it.reader()) }
 }
 
 android {
