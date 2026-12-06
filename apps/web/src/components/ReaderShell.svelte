@@ -36,6 +36,7 @@
   import { t } from "../lib/i18n.svelte";
   import { barBottom, barTop, ms, reduceMotion } from "../lib/motion";
   import { DEFAULT_RATIO, type PageItem, type Segment } from "../lib/pages";
+  import { inApp } from "../lib/shell";
   import { mangaPrefs, PAGE_COLORS, saveMangaPrefs, type Fit, type PageColor, type ReadDir, type ReadMode } from "../lib/readerPrefs.svelte";
 
   let {
@@ -417,6 +418,7 @@
   }
 
   function fullscreen() {
+    if (inApp) return;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else document.documentElement.requestFullscreen?.().catch(() => {});
   }
@@ -613,7 +615,7 @@
       {#if chapters?.length}
         <button class="icon-btn" onclick={() => (picker = true)} title={t("reader.chapters")}><List size={19} /></button>
       {/if}
-      <button class="icon-btn hide-phone" onclick={fullscreen} title={t("reader.fullscreen")}><Maximize size={18} /></button>
+      {#if !inApp}<button class="icon-btn hide-phone" onclick={fullscreen} title={t("reader.fullscreen")}><Maximize size={18} /></button>{/if}
       <button class="icon-btn" onclick={() => (settings = true)} title={t("reader.settings")}><Settings2 size={19} /></button>
     </header>
     <footer class="bar bottom" transition:barBottom>

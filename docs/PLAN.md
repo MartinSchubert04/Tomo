@@ -28,5 +28,8 @@
 3. **v0.3** — books beyond uploads: free and legal catalogs (Elejandría, textos.info, Internet
    Archive public domain, optional Gutenberg and any OPDS), inbox folder, series and Open Library
    metadata.
-4. Later — downloads for offline reading on the phone, FlareSolverr for Cloudflare sources,
-   OPDS feed for e-readers, desktop/Android shells like Mythos.
+4. **v0.4** — Android app (`apps/mobile`, `docs/mobile.md`): a WebView over the server's interface
+   with the native parts a PWA can't do well (back button, system bars, fullscreen readers,
+   several server addresses with automatic switching).
+5. Later — downloads for offline reading on the phone, FlareSolverr for Cloudflare sources,
+   OPDS feed for e-readers, a desktop shell like Mythos.

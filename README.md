@@ -12,7 +12,8 @@ The display name is provisional and lives only in [`brand.json`](brand.json).
   the page, keyboard and touch.
 - **Books**: upload EPUB, PDF, CBZ, MOBI, AZW3, FB2 and read them in the browser
   ([foliate-js](https://github.com/johnfactotum/foliate-js), [pdf.js](https://mozilla.github.io/pdf.js/)).
-- Multi-user with login, Spanish / English, six themes with palettes, installable on the phone (PWA).
+- Multi-user with login, Spanish / English, six themes with palettes, installable on the phone (PWA)
+  or as an Android app ([`docs/mobile.md`](docs/mobile.md)).
 
 Stack: Rust (axum, SQLite) + Svelte 5, two Docker containers. See [`CLAUDE.md`](CLAUDE.md),
 [`docs/API.md`](docs/API.md), [`DESIGN.md`](DESIGN.md) and [`deploy/README.md`](deploy/README.md).

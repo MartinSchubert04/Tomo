@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape><corners android:radius="12dp" /><solid android:color="@color/field" /><stroke android:width="1.5dp" android:color="@color/focus" /></shape>
+    </item>
+    <item android:drawable="@drawable/field_idle" />
+</selector>

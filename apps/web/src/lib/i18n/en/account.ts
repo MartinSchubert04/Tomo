@@ -40,6 +40,7 @@ export default {
   "settings.currentPassword": "Current password",
   "settings.newPassword": "New password",
   "settings.savePassword": "Change password",
+  "settings.servers": "Server addresses",
   "settings.passwordShort": "The password needs at least 6 characters",
   "settings.passwordChanged": "Password changed",
 } satisfies Shape<typeof es>;

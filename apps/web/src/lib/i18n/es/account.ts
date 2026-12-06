@@ -39,6 +39,7 @@ export default {
   "settings.currentPassword": "Contraseña actual",
   "settings.newPassword": "Contraseña nueva",
   "settings.savePassword": "Cambiar contraseña",
+  "settings.servers": "Direcciones del server",
   "settings.passwordShort": "La contraseña tiene que tener al menos 6 caracteres",
   "settings.passwordChanged": "Contraseña cambiada",
 } satisfies Record<string, Msg>;

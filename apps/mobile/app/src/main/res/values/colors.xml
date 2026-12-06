@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La pantalla del server (lo único nativo): los grises del tema por defecto de la interfaz. El
+     fondo (brand_bg) sale de brand.json. -->
+<resources>
+    <color name="text">#ededed</color>
+    <color name="muted">#8a8a8a</color>
+    <color name="faint">#6b6b6b</color>
+    <color name="label">#a3a3a3</color>
+    <color name="field">#171717</color>
+    <color name="line">#2e2e2e</color>
+    <color name="focus">#d4d4d4</color>
+    <color name="error">#f87171</color>
+    <color name="disabled">#6b6b6b</color>
+</resources>

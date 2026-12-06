@@ -105,7 +105,8 @@
     else if (e.key === "Home") (active = 0), scrollActive();
     else if (e.key === "End") (active = shown.length - 1), scrollActive();
     else if (e.key === "Enter") shown[active] && choose(shown[active]);
-    else if (e.key === "Escape" || e.key === "Tab") close(e.key === "Escape");
+    else if (e.key === "Escape") (e.preventDefault(), e.stopPropagation(), close(true));
+    else if (e.key === "Tab") close(false);
     else if (!searchable && e.key.length === 1) {
       // Escribir salta a la primera opcion que empieza asi.
       const now = Date.now();

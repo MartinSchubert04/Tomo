@@ -70,8 +70,24 @@ function swPlugin(): Plugin {
   };
 }
 
+/** Modo mock: /api/health también para lo que no pasa por el mock del navegador (la app de Android
+ *  comprueba la dirección del server con un pedido nativo, ver docs/mobile.md). */
+function mockHealthPlugin(): Plugin {
+  const version = (JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8")) as { version: string }).version;
+  return {
+    name: "library-mock-health",
+    apply: (_c, env) => env.command === "serve" && env.mode === "mock",
+    configureServer(server) {
+      server.middlewares.use("/api/health", (_req, res) => {
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ ok: true, name: brand.name, version, suwayomi: true }));
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [svelte(), brandPlugin(), swPlugin()],
+  plugins: [svelte(), brandPlugin(), swPlugin(), mockHealthPlugin()],
   clearScreen: false,
   server: {
     port: 5173,

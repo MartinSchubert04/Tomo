@@ -4,7 +4,7 @@ Library (display name **Tomo** for now, see "Name"): a self-hosted reader for ma
 TuMangaOnline but on your own server. Manga comes from scanlation sites and MangaDex through
 **Suwayomi-Server** (a sidecar container that runs the Mihon/Tachiyomi community extensions); books
 and comics (EPUB, PDF, CBZ, MOBI, FB2) are uploaded by the users. One web interface for PC and
-phone (installable as a PWA), multi-user with login, on `MRTN-SERVER` (Docker) behind Tailscale.
+phone (installable as a PWA, and an Android app that wraps it), multi-user with login, on `MRTN-SERVER` (Docker) behind Tailscale.
 
 ## Where each decision lives
 
@@ -14,6 +14,7 @@ phone (installable as a PWA), multi-user with login, on `MRTN-SERVER` (Docker) b
 | Stages, what's missing, discarded alternatives | `docs/PLAN.md` |
 | HTTP contract between UI and server | `docs/API.md` |
 | How the interface has to look and move | `DESIGN.md` (ported from Ethereon / Mythos) |
+| The Android app (native parts, bridge, build) | `docs/mobile.md` |
 | Deployment on the server, ports, Suwayomi | `deploy/README.md` |
 | What each backend module does | header comment of each file in `backend/server/src/` |
 | The app's name, tagline and theme color | `brand.json` (the only place) |
@@ -35,6 +36,7 @@ backend/                  Rust workspace (the only thing compiled into the conta
                           Suwayomi bridge (GraphQL), image proxy, library updater; serves the UI
 apps/web/                 the interface (Svelte 5 + Vite + TS), also a PWA
   src/vendor/foliate-js/  EPUB/MOBI/FB2 renderer (vendored, MIT; see its README for the commit)
+apps/mobile/              Android app (Kotlin + WebView over the server's interface, Gradle)
 deploy/                   Dockerfile, docker-compose.yml (library + suwayomi), deploy.sh, README
 docs/                     API, plan, spec
 brand.json                name and colors
@@ -65,6 +67,9 @@ cd backend; cargo clippy --all-targets -- -D warnings
 # interface
 cd apps/web; npm run dev              # http://localhost:5173, proxies /api to :7710
 cd apps/web; npm run check
+cd apps/web; npm run dev:mock         # no backend: any user, password "mock"
+# Android app (SDK in ANDROID_HOME or apps/mobile/local.properties); emulator -> http://10.0.2.2:5173
+cd apps/mobile; ./gradlew.bat assembleDebug
 # deploy (on the server)
 ~/Projects/Tomo/deploy/deploy.sh
 ```
@@ -92,7 +97,8 @@ bump the version, commit, tag, and push `main` and the tag. Then deploy it on th
     database without a migration, removing a feature). Ask before bumping it.
 - **Where the version lives** (all the same): `backend/server/Cargo.toml`, `apps/web/package.json`,
   and those packages' entries in `backend/Cargo.lock` and `apps/web/package-lock.json` (careful
-  with blind replacing: other dependencies may have the same number).
+  with blind replacing: other dependencies may have the same number). The Android app reads it
+  from `apps/web/package.json`.
 - **Commit**: `vX.Y.Z: <summary>` and in the body one line per change, in Spanish, ending with the
   version (see `git log`). Tag `vX.Y.Z` on that commit.
 - Changes that are neither fix nor feature (docs, this file, CI) are committed and pushed without a tag.

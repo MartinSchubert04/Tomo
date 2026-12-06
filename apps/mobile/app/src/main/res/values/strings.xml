@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Español (por defecto). El nombre de la app sale de brand.json (app/build.gradle.kts). -->
+<resources>
+    <string name="setup_list">Direcciones guardadas</string>
+    <string name="setup_label">Dirección del server</string>
+    <string name="setup_label_more">Agregar otra dirección</string>
+    <string name="setup_hint">Por ejemplo http://mi-server:7710</string>
+    <string name="setup_help">La misma que abrís en el navegador. Si es por Tailscale, dejalo prendido en el celular.</string>
+    <string name="setup_help_more">Del mismo server, por otro camino (Tailscale, la red de casa). Se usa la preferida si responde y si no, otra; cambia sola cuando cambia la red.</string>
+    <string name="setup_connect">Conectar</string>
+    <string name="setup_add">Agregar</string>
+    <string name="setup_checking">Conectando…</string>
+    <string name="setup_empty">Escribí la dirección del server.</string>
+    <string name="setup_exists">Esa dirección ya está guardada.</string>
+    <string name="setup_added">Dirección agregada.</string>
+    <string name="setup_not_found">No encontré el server en esa dirección. Revisala y fijate que Tailscale esté prendido.</string>
+    <string name="none_answer">No responde ninguna de las direcciones. Revisá la conexión y probá de nuevo.</string>
+    <string name="load_error">No pude abrir %1$s. Revisá la conexión y probá de nuevo.</string>
+    <string name="preferred">Preferida</string>
+    <string name="in_use">En uso</string>
+    <string name="make_preferred">Usar primero</string>
+    <string name="remove">Quitar</string>
+    <string name="remove_desc">Quitar %1$s</string>
+    <string name="no_app">No hay ninguna app para abrir ese enlace.</string>
+</resources>

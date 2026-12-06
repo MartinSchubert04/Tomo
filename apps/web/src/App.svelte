@@ -29,6 +29,7 @@
   import { logout, restore, session } from "./lib/session.svelte";
   import { applyScale, installScale } from "./lib/scale.svelte";
   import { GO_KEYS } from "./lib/shortcuts";
+  import { shellImmersive } from "./lib/shell";
   import { read, write } from "./lib/store";
   import { toasts } from "./lib/toast.svelte";
   import Login from "./views/Login.svelte";
@@ -52,6 +53,8 @@
   // Tamaño de la interfaz: zoom en <html>, salvo en los lectores (ver lib/scale.svelte.ts).
   installScale();
   $effect.pre(() => applyScale(full));
+  // En la app de Android los lectores van sin las barras del sistema.
+  $effect(() => shellImmersive(full));
   const View = $derived(viewComponent(route.view));
 
   // Cada vista recuerda donde estaba el scroll (al volver con "atras" queda igual).
@@ -82,6 +85,11 @@
   // letra: a una seccion (lib/shortcuts.ts).
   let gAt = 0;
   function onKey(e: KeyboardEvent) {
+    if (e.key === "Escape" && moreOpen) {
+      e.preventDefault();
+      moreOpen = false;
+      return;
+    }
     if (!session.user || full) return;
     const typing = (e.target as HTMLElement)?.closest?.("input, textarea, [contenteditable]");
     if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -274,6 +282,18 @@
   }
   .collapsed .sidebar {
     width: 64px;
+  }
+  /* Celular en horizontal: la barra no entra a lo alto y se scrollea (sin el botón de colapsar,
+     que sobresale del borde y el scroll lo cortaría). */
+  @media (max-height: 520px) {
+    .sidebar {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+    }
+    .sidebar .collapse {
+      display: none;
+    }
   }
   .brand {
     height: 40px;

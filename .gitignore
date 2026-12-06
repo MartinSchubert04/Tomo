@@ -7,3 +7,5 @@ data/
 .env.local
 .env.*.local
 .claude/worktrees/
+# Android: la keystore de firma nunca va al repo (apps/mobile/.gitignore tiene el resto)
+*.jks

@@ -5,6 +5,7 @@
 // se aplican al entrar (lib/session.svelte.ts). En localStorage queda una copia del ultimo
 // usuario de este dispositivo: la usa el script de index.html para pintar el tema antes de montar.
 import { PALETTES } from "./palettes.gen";
+import { shellTheme } from "./shell";
 import { read, write } from "./store";
 
 export const THEMES = [
@@ -63,6 +64,7 @@ export function applyTheme(t: ThemeId, palette = currentPalette(t)) {
     const bg = getComputedStyle(el).getPropertyValue("--bg").trim();
     const meta = document.querySelector('meta[name="theme-color"]');
     if (bg && meta) meta.setAttribute("content", bg);
+    if (bg) shellTheme(bg);
   });
 }
 

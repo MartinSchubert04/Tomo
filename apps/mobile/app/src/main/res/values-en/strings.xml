@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_list">Saved addresses</string>
+    <string name="setup_label">Server address</string>
+    <string name="setup_label_more">Add another address</string>
+    <string name="setup_hint">For example http://my-server:7710</string>
+    <string name="setup_help">The same one you open in the browser. If it goes through Tailscale, keep it on on the phone.</string>
+    <string name="setup_help_more">Of the same server, another way in (Tailscale, home network). The preferred one is used if it answers, otherwise another; it switches on its own when the network changes.</string>
+    <string name="setup_connect">Connect</string>
+    <string name="setup_add">Add</string>
+    <string name="setup_checking">Connecting…</string>
+    <string name="setup_empty">Type the server address.</string>
+    <string name="setup_exists">That address is already saved.</string>
+    <string name="setup_added">Address added.</string>
+    <string name="setup_not_found">Couldn\'t find the server at that address. Check it and make sure Tailscale is on.</string>
+    <string name="none_answer">None of the addresses answers. Check the connection and try again.</string>
+    <string name="load_error">Couldn\'t open %1$s. Check the connection and try again.</string>
+    <string name="preferred">Preferred</string>
+    <string name="in_use">In use</string>
+    <string name="make_preferred">Use first</string>
+    <string name="remove">Remove</string>
+    <string name="remove_desc">Remove %1$s</string>
+    <string name="no_app">There\'s no app to open that link.</string>
+</resources>

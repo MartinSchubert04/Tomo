@@ -1,12 +1,13 @@
 <script lang="ts">
   // Login: centrado, con la marca que brilla y manchas del acento moviendose atras. Contraseña
   // incorrecta: la tarjeta tiembla.
-  import { LoaderCircle } from "@lucide/svelte";
+  import { LoaderCircle, Server } from "@lucide/svelte";
   import Logo from "../components/Logo.svelte";
   import { ApiError, errText } from "../lib/api";
   import { brand, tagline } from "../lib/brand";
   import { t } from "../lib/i18n.svelte";
   import { login, session } from "../lib/session.svelte";
+  import { inApp, openServers } from "../lib/shell";
 
   let username = $state("");
   let password = $state("");
@@ -61,6 +62,7 @@
         {t("login.submit")}
       </button>
       <div class="faint small">{t("login.hint")}</div>
+      {#if inApp}<button type="button" class="btn ghost server" onclick={openServers}><Server size={15} />{t("settings.servers")}</button>{/if}
     </form>
   </div>
 </div>
@@ -173,6 +175,9 @@
   .err {
     color: var(--danger);
     font-size: 12.5px;
+  }
+  .server {
+    align-self: center;
   }
   .small {
     font-size: 11.5px;

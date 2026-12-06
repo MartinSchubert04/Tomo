@@ -2,7 +2,7 @@
   // Ajustes: apariencia (idioma, tema, paleta, reducir animaciones), lectura (los valores por
   // defecto del lector en este dispositivo), fuentes (fijadas, NSFW) y la cuenta (contraseña,
   // salir). Las secciones recuerdan si estan abiertas.
-  import { ArrowDown, ArrowUp, BookOpenText, Keyboard, KeyRound, LogOut, Palette, Puzzle, UserRound, X } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, BookOpenText, Keyboard, KeyRound, LogOut, Palette, Puzzle, Server, UserRound, X } from "@lucide/svelte";
   import { chapterLangs, DEFAULT_CHAPTER_LANGS, langBadge } from "../lib/chapters";
   import { SHORTCUTS } from "../lib/shortcuts";
   import Section from "../components/Section.svelte";
@@ -17,9 +17,12 @@
   import { scale, setScale, UI_SCALES, type UiScale } from "../lib/scale.svelte";
   import { installedLangs, isPinned, loadSources, setSourceLangs, sourceLangs, sources, togglePin, visibleSources } from "../lib/sources.svelte";
   import { allPalettes, applyTheme, currentPalette, look, palettesOf, THEMES, type ThemeId } from "../lib/themes.svelte";
+  import { inApp, openServers } from "../lib/shell";
   import { toast } from "../lib/toast.svelte";
 
   loadSources().catch(() => {});
+  // Celular o tablet sin teclado: los atajos no sirven.
+  const touchOnly = matchMedia("(hover: none) and (pointer: coarse)").matches;
 
   const theme = $derived(look.theme);
   const palette = $derived(currentPalette(look.theme));
@@ -251,6 +254,7 @@
       <Switch checked={!!session.prefs.nsfw} onchange={(v) => setPrefs({ nsfw: v })}>{t("settings.nsfw")}</Switch>
     </Section>
 
+    {#if !touchOnly}
     <Section id="keys" title={t("keys.title")} icon={Keyboard} summary="/ · G H · R">
       {#each SHORTCUTS as g (g.title)}
         <div class="sub">{t(g.title)}</div>
@@ -264,6 +268,7 @@
         </div>
       {/each}
     </Section>
+    {/if}
 
     <Section id="account" title={t("settings.account")} icon={UserRound} summary={session.user?.name ?? ""}>
       <form class="pw" onsubmit={changePassword}>
@@ -274,13 +279,21 @@
         </div>
         <div><button class="btn primary" disabled={busy || !current || !next}>{t("settings.savePassword")}</button></div>
       </form>
-      <div><button class="btn danger" onclick={logout}><LogOut size={15} />{t("nav.logout")}</button></div>
+      <div class="row-btns">
+        <button class="btn danger" onclick={logout}><LogOut size={15} />{t("nav.logout")}</button>
+        {#if inApp}<button class="btn" onclick={openServers}><Server size={15} />{t("settings.servers")}</button>{/if}
+      </div>
     </Section>
   </div>
   <div class="about faint">{brand.name}</div>
 </div>
 
 <style>
+  .row-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .sections {
     display: flex;
     flex-direction: column;
