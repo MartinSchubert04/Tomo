@@ -21,4 +21,9 @@
     <string name="remove">Remove</string>
     <string name="remove_desc">Remove %1$s</string>
     <string name="no_app">There\'s no app to open that link.</string>
+    <string name="update_title">A new version is available</string>
+    <string name="update_body">%1$s %2$s is ready. It installs in a few seconds and you come back to where you were.</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_permission">To update itself, %1$s needs permission to install apps. Turn it on and come back.</string>
 </resources>

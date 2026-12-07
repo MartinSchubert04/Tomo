@@ -166,7 +166,7 @@
       </div>
       <div class="info">
         {#if manga}
-          <h1 class="display-title">{manga.title}</h1>
+          <h1 class="display-title selectable">{manga.title}</h1>
           {#if authors.length}
             <div class="by muted">
               {#each authors as a, i (a)}{#if i > 0}{" · "}{/if}<button class="link-text" onclick={() => go(`/search?q=${encodeURIComponent(a)}`)} title={t("manga.searchAuthor", { name: a })}>{a}</button>{/each}
@@ -209,7 +209,7 @@
             </button>
           </div>
           {#if manga.description}
-            <div class="desc" class:open={more}>
+            <div class="desc selectable" class:open={more}>
               <p>{manga.description}</p>
             </div>
             {#if manga.description.length > 280}

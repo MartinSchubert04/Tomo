@@ -86,7 +86,9 @@ Repo: https://github.com/MartinSchubert04/Tomo (renamed from `Library` on Nov 24
 
 Every finished fix or feature (tests and check green) is published without waiting to be asked:
 bump the version, commit, tag, and push `main` and the tag. Then deploy it on the server
-(`deploy/deploy.sh`) and check `/api/health`.
+(`deploy/deploy.sh`) and check `/api/health`. The tag also publishes the signed Android APK to
+the GitHub Release (`.github/workflows/android.yml`), which installed apps update from: check
+that the workflow ended green (`gh run list -w android`).
 
 - **Which number goes up** (semver, `MAJOR.MINOR.PATCH`):
   - `x.y.Z` (patch): fixes and small tweaks to something that already existed (a string, a width,

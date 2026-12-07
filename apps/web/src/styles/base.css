@@ -16,6 +16,15 @@ a {
   -webkit-touch-callout: none;
 }
 
+/* Texto que se puede copiar (el resto de la interfaz no se selecciona, como una app): títulos y
+   sinopsis de las fichas. */
+.selectable,
+.selectable * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 html,
 body {
   margin: 0;

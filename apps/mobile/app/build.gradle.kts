@@ -37,6 +37,8 @@ android {
         versionName = version
         resValue("string", "app_name", brand["name"] as String)
         resValue("color", "brand_bg", brand["themeColor"] as String)
+        // De dónde se actualiza (Updater.kt): el latest-android.json del último Release.
+        buildConfigField("String", "UPDATES", "\"${providers.gradleProperty("library.updates").get()}\"")
     }
     signingConfigs {
         if (!keystore.isEmpty) {

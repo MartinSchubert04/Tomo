@@ -23,6 +23,7 @@ only needs reinstalling when something native changes. The name, colors and vers
 - **File picker** for uploading books (any file type: Android doesn't know the MIME type of
   `.epub`, `.mobi` or `.fb2` everywhere; the server rejects what it can't read).
 - Links to other sites (a manga's source, Open Library) open outside the app.
+- **Updates** from GitHub Releases (see below).
 - **Android 17 local network permission** (`ACCESS_LOCAL_NETWORK`, shown as "Nearby devices"):
   without it the home network is blocked. The app asks for it only when no address answers, then
   retries a few times (the permission takes a moment to apply).
@@ -44,6 +45,36 @@ The app calls `window.__libraryBack()` on the back button: `true` if the interfa
 ignores the ones it doesn't know, and an interface without `__libraryBack` falls back to the
 WebView history. The user agent ends in `LibraryApp/<version>`.
 
+## Updates
+
+`Updater.kt`, based on Haze's. Release builds (not debug: another key) check
+`releases/latest/download/latest-android.json` (`library.updates` in `gradle.properties`) when the
+app opens or comes back, at most every six hours. If there's a newer version, they download the
+APK in the background and check its sha256 against the JSON; Android checks the signature.
+
+- If Android allows installing without asking (Android 12+, the "Install unknown apps"
+  permission, and the app itself installed the current version, so not the first manual
+  install), it installs when you leave the app, unless a file picker is open. The current screen
+  is saved and the new version opens on it.
+- Otherwise, when you're not in a reader or on the server screen, a dialog offers it: "Actualizar"
+  opens the permission setting the first time and then the system's install dialog; "Después"
+  doesn't ask again until the app restarts.
+
+## Publishing
+
+Every version tag (`vX.Y.Z`, CLAUDE.md) runs `.github/workflows/android.yml`. It checks that the
+tag matches `apps/web/package.json`, builds the signed release APK, and
+`.github/scripts/android-release.sh` uploads it to that tag's Release as `<name>-X.Y.Z-android.apk`
+with `latest-android.json`. The Release is marked as latest only once both are up. Pushes to `main`
+and PRs that touch the app build a debug APK as an artifact (7 days). Gradle's cache is handled by
+`gradle/actions/setup-gradle`; only `main` writes it.
+
+Signing comes from three repo secrets: `ANDROID_KEYSTORE` (the `.jks` in base64),
+`ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` (`tomo`); `ANDROID_KEY_PASSWORD` only if it
+differs from the store's. The keystore lives outside the repo, in `~/.android-keys/tomo/` on the
+PC (`LEEME.txt` there). Every version is signed with it: if it's lost, every phone has to uninstall
+the app to install a new version, so keep a second copy off the PC.
+
 ## Build
 
 Needs the Android SDK (Android Studio installs it) and JDK 17+. Point Gradle at the SDK with
@@ -56,8 +87,9 @@ cd apps/mobile; ./gradlew.bat assembleRelease   # signed with keystore.propertie
 adb install -r app/build/outputs/apk/debug/Tomo-0.4.0-debug.apk
 ```
 
-Release signing: `apps/mobile/keystore.properties` (gitignored) with `storeFile`, `storePassword`,
-`keyAlias`, `keyPassword`. Without it the release build uses the debug key.
+Local release signing: `apps/mobile/keystore.properties` (gitignored) with `storeFile`,
+`storePassword`, `keyAlias`, `keyPassword`, pointing at the keystore in `~/.android-keys/tomo/`.
+Without it the release build uses the debug key (it won't update over a published one).
 
 ## Trying it in the emulator
 

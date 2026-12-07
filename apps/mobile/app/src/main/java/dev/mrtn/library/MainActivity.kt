@@ -1,7 +1,8 @@
 // La app de Android (docs/mobile.md): una WebView que abre la interfaz que sirve el server, la
 // misma de la web (cada deploy la actualiza sin reinstalar). Lo nativo es poco: las direcciones del
 // server (varias del mismo server, se usa la que responde), el botón atrás, las barras del sistema
-// con el color del tema, pantalla completa en los lectores y elegir archivos para subir libros.
+// con el color del tema, pantalla completa en los lectores, elegir archivos para subir libros y
+// actualizarse sola desde GitHub Releases (Updater.kt).
 //
 // La interfaz habla con la app por `LibraryApp.postMessage(json)` (lib/shell.ts), que solo existe
 // en los orígenes de las direcciones guardadas (addWebMessageListener), y la app con la interfaz
@@ -9,6 +10,7 @@
 package dev.mrtn.library
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -20,6 +22,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -223,10 +226,21 @@ class MainActivity : ComponentActivity() {
         bridgeFor = origins
     }
 
+    /** La pantalla de la interfaz en que está (`#/manga/s1`), o "". */
+    private fun currentRoute() = web.url?.let { Uri.parse(it).fragment }?.let { "#$it" } ?: ""
+
+    /** La pantalla guardada antes de instalar una actualización (se usa una vez, al volver a abrir). */
+    private fun takeResume(): String {
+        val p = getSharedPreferences("library", MODE_PRIVATE)
+        val r = p.getString("resume", null) ?: return ""
+        p.edit().remove("resume").apply()
+        return r
+    }
+
     /** Abre esa dirección en la WebView. Con `keepRoute`, en la misma pantalla en que estaba. */
     private fun attach(origin: String, load: Boolean, keepRoute: Boolean = false) {
         bridge()
-        val route = if (keepRoute) web.url?.let { Uri.parse(it).fragment }?.let { "#$it" } ?: "" else ""
+        val route = if (keepRoute) currentRoute() else takeResume()
         server = origin
         if (load) failed = false
         hideSetup()
@@ -333,6 +347,87 @@ class MainActivity : ComponentActivity() {
         } else {
             ctl.show(WindowInsetsCompat.Type.systemBars())
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            offerUpdate()
+        }
+    }
+
+    // ---- Actualizaciones (Updater.kt) ----
+
+    private var checking = false
+    /** La versión que ya se ofreció en esta sesión ("Después" no vuelve a preguntar). */
+    private var offered: String? = null
+    /** Tocó "Actualizar" y fue a dar el permiso de instalar apps: al volver se instala. */
+    private var wantsInstall = false
+
+    override fun onStart() {
+        super.onStart()
+        checkUpdate()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (wantsInstall && Updater.allowed(this)) {
+            wantsInstall = false
+            installNow()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Al salir de la app (no al elegir un archivo ni al rotar), si Android deja instalar sin
+        // preguntar, se instala la versión nueva: al abrirla vuelve a la misma pantalla.
+        if (Updater.ready != null && fileCallback == null && !isChangingConfigurations && Updater.silent(this)) installNow()
+    }
+
+    /** Cada 6 horas busca una versión nueva y la baja en segundo plano. */
+    private fun checkUpdate() {
+        if (!Updater.enabled || checking) return
+        if (!Updater.due(this)) return offerUpdate()
+        checking = true
+        thread {
+            val v = try {
+                Updater.check(applicationContext)
+            } catch (e: Exception) {
+                Log.w("library", "no se pudo buscar una actualización: ${e.message}")
+                null
+            }
+            runOnUiThread {
+                checking = false
+                if (v != null && !isFinishing && !isDestroyed) offerUpdate()
+            }
+        }
+    }
+
+    /** Ofrece instalar la versión bajada, sin interrumpir un lector ni la pantalla del server. Si
+     *  se puede instalar sin preguntar no ofrece nada: se instala al salir de la app (onStop). */
+    private fun offerUpdate() {
+        val v = Updater.readyVersion ?: return
+        if (Updater.ready == null || offered == v || immersive || setup.visibility == View.VISIBLE || isFinishing) return
+        if (Updater.silent(this)) return
+        offered = v
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(R.string.update_title)
+            .setMessage(getString(R.string.update_body, getString(R.string.app_name), v))
+            .setPositiveButton(R.string.update_now) { _, _ -> installNow() }
+            .setNegativeButton(R.string.update_later, null)
+            .show()
+    }
+
+    private fun installNow() {
+        if (!Updater.allowed(this)) {
+            wantsInstall = true
+            Toast.makeText(this, getString(R.string.update_permission, getString(R.string.app_name)), Toast.LENGTH_LONG).show()
+            Updater.openPermission(this)
+            return
+        }
+        getSharedPreferences("library", MODE_PRIVATE).edit().putString("resume", currentRoute()).apply()
+        val ctx = applicationContext
+        thread {
+            try {
+                Updater.install(ctx)
+            } catch (e: Exception) {
+                Log.w("library", "no se pudo instalar la actualización: ${e.message}")
+            }
         }
     }
 

@@ -22,4 +22,9 @@
     <string name="remove">Quitar</string>
     <string name="remove_desc">Quitar %1$s</string>
     <string name="no_app">No hay ninguna app para abrir ese enlace.</string>
+    <string name="update_title">Hay una versión nueva</string>
+    <string name="update_body">%1$s %2$s ya está lista. Se instala en unos segundos y volvés a donde estabas.</string>
+    <string name="update_now">Actualizar</string>
+    <string name="update_later">Después</string>
+    <string name="update_permission">Para actualizarse, %1$s necesita permiso para instalar apps. Activalo y volvé.</string>
 </resources>
