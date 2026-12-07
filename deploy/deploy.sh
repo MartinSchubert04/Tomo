@@ -4,7 +4,8 @@
 #   2. crea deploy/.env si no existe (con una contraseña de admin aleatoria que se muestra una vez)
 #   3. docker compose up -d --build
 #   4. espera a que el healthcheck dé "healthy"
-#   5. publica la app en la tailnet con `tailscale serve` si todavía no está publicada
+#   5. publica el https de la tailnet con `tailscale serve` si todavía no está publicado (el http
+#      del 7710 lo publica Docker en todas las interfaces: la red de casa y la tailnet)
 # Uso:  ./deploy/deploy.sh                          (desde cualquier carpeta)
 #       LIBRARY_ADMIN_USER=martin ./deploy/deploy.sh  (nombre del primer admin; por defecto "admin")
 set -euo pipefail
@@ -55,6 +56,15 @@ if [ ! -f .env ]; then
 fi
 
 # --- 3. contenedores -----------------------------------------------------------------------
+if command -v tailscale >/dev/null; then
+  ts() { tailscale "$@" 2>/dev/null || as_root tailscale "$@"; }
+  # Hasta la 0.5.0 el http de la tailnet era `tailscale serve --tcp=7710`, que ocupa el puerto en
+  # la IP de Tailscale: ahora lo publica Docker y chocarían.
+  if ts serve status 2>/dev/null | grep -q "tcp://[^ ]*:${PORT} "; then
+    say "Sacando tailscale serve del ${PORT} (ahora lo publica Docker)"
+    ts serve --tcp="${PORT}" off
+  fi
+fi
 say "Construyendo y levantando los contenedores"
 docker compose pull suwayomi --quiet || warn "no se pudo actualizar la imagen de Suwayomi (sigue la que hay)"
 docker compose up -d --build
@@ -77,22 +87,14 @@ say "La app responde en http://127.0.0.1:${PORT}"
 docker image prune -f >/dev/null 2>&1 || true
 
 # --- 5. tailscale serve --------------------------------------------------------------------
-# Dos entradas en la tailnet: http://mrtn-server:7710 (TCP directo, la dirección corta; WireGuard ya
-# cifra) y https://<server>.ts.net:7711 (contexto seguro: instalar la PWA, service worker).
+# http://<server>:7710 (la dirección corta; WireGuard ya cifra) llega directo al puerto que publica
+# Docker. tailscale serve solo pone https://<server>.ts.net:7711 (contexto seguro: instalar la PWA,
+# service worker).
 HTTPS_PORT=7711
+lan="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
+if [ -n "$lan" ]; then say "En la red de casa: http://${lan}:${PORT}"; fi
 if command -v tailscale >/dev/null; then
-  ts() { tailscale "$@" 2>/dev/null || as_root tailscale "$@"; }
   status="$(ts serve status 2>/dev/null || true)"
-  if printf '%s' "$status" | grep -q "https://[^ ]*:${PORT}"; then
-    say "Pasando el ${PORT} de https a TCP (para http://<server>:${PORT})"
-    ts serve --https="${PORT}" off
-  fi
-  if printf '%s' "$status" | grep -q "tcp://[^ ]*:${PORT} "; then
-    say "tailscale serve ya publica http://<server>:${PORT}"
-  else
-    say "Publicando http://<server>:${PORT} en la tailnet"
-    ts serve --bg --tcp="${PORT}" "tcp://127.0.0.1:${PORT}" >/dev/null
-  fi
   if printf '%s' "$status" | grep -q "https://[^ ]*:${HTTPS_PORT}"; then
     say "tailscale serve ya publica https en ${HTTPS_PORT}"
   else
@@ -103,5 +105,5 @@ if command -v tailscale >/dev/null; then
   host="${dns%%.*}"
   if [ -n "$dns" ]; then say "Listo: http://${host}:${PORT}  ·  https://${dns}:${HTTPS_PORT}"; fi
 else
-  warn "tailscale no está instalado: la app queda solo en http://127.0.0.1:${PORT}"
+  warn "tailscale no está instalado: la app queda solo en la red de casa (puerto ${PORT})"
 fi

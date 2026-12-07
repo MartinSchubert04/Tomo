@@ -328,18 +328,16 @@ fn cookie_token(headers: &HeaderMap) -> Option<String> {
         .filter(|t| !t.is_empty())
 }
 
-/// La IP del cliente. Detrás de `tailscale serve` o del proxy de Docker la conexión viene de
-/// loopback o de una IP privada: ahí se cree en `X-Forwarded-For`.
+/// La IP del cliente. Detrás de `tailscale serve` (https) la conexión llega por el proxy de Docker:
+/// viene de loopback o de una red de Docker (172.16.0.0/12) y ahí se cree en `X-Forwarded-For`.
+/// A nadie más: la app también se publica en la red de casa (192.168.x), y un dispositivo de ahí
+/// podría inventarse una IP distinta en cada intento para saltear el límite de logins.
 pub fn client_ip(parts_ext: &axum::http::Extensions, headers: &HeaderMap) -> IpAddr {
     let peer = parts_ext
         .get::<ConnectInfo<SocketAddr>>()
         .map(|c| c.0.ip())
         .unwrap_or(IpAddr::from([127, 0, 0, 1]));
-    let trusted = match peer {
-        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private(),
-        IpAddr::V6(v6) => v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v| v.is_loopback() || v.is_private()),
-    };
-    if !trusted {
+    if !trusted_proxy(peer) {
         return peer;
     }
     headers
@@ -493,9 +491,37 @@ async fn change_password(State(s): State<AppState>, u: AuthUser, Json(b): Json<P
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Loopback o una red de Docker (las de los bridges salen de 172.16.0.0/12).
+fn trusted_proxy(ip: IpAddr) -> bool {
+    let docker = |v: std::net::Ipv4Addr| v.is_loopback() || (v.octets()[0] == 172 && (16..=31).contains(&v.octets()[1]));
+    match ip {
+        IpAddr::V4(v4) => docker(v4),
+        IpAddr::V6(v6) => v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(docker),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn forwarded_for_only_from_proxies() {
+        let mut h = HeaderMap::new();
+        h.insert("x-forwarded-for", HeaderValue::from_static("1.2.3.4, 100.64.0.7"));
+        let ip = |peer: [u8; 4]| {
+            let mut ext = axum::http::Extensions::new();
+            ext.insert(ConnectInfo(SocketAddr::from((peer, 5000))));
+            client_ip(&ext, &h)
+        };
+        let fwd: IpAddr = "100.64.0.7".parse().unwrap();
+        // El proxy de Docker (tailscale serve por loopback): se usa la última IP del header.
+        assert_eq!(ip([172, 22, 0, 1]), fwd);
+        assert_eq!(ip([127, 0, 0, 1]), fwd);
+        // Alguien de la red de casa o de la tailnet: su IP, el header no cuenta.
+        assert_eq!(ip([192, 168, 0, 50]), IpAddr::from([192, 168, 0, 50]));
+        assert_eq!(ip([10, 0, 0, 5]), IpAddr::from([10, 0, 0, 5]));
+        assert_eq!(ip([100, 101, 1, 2]), IpAddr::from([100, 101, 1, 2]));
+    }
 
     #[test]
     fn cookie_parsing() {

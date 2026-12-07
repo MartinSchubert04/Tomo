@@ -10,8 +10,8 @@
     <!-- Actualizarse sola con el APK del último Release (Updater.kt). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- http permitido: la dirección corta del server (http://<server>:7710) va por Tailscale, que
-         ya cifra; ver res/xml/network_security_config.xml. -->
+    <!-- http permitido: el server está en http por la tailnet (WireGuard ya cifra) y por la red de
+         casa; ver res/xml/network_security_config.xml. -->
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"

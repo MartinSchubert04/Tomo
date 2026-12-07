@@ -44,12 +44,16 @@ brand.json                name and colors
 
 ## Ports (MRTN-SERVER)
 
-- `127.0.0.1:7710` the app (API + UI). Outside only through the tailnet, two ways (both from
-  `deploy/deploy.sh`):
-  - `http://mrtn-server:7710`: `tailscale serve --tcp=7710` (plain TCP; WireGuard already encrypts
-    it). The short address the user wants.
-  - `https://mrtn-server.<tailnet>.ts.net:7711`: `tailscale serve --https=7711`. Needed for what
-    only works in a secure context: installing the PWA, the service worker, `crypto.subtle`.
+- `0.0.0.0:7710` the app (API + UI), published by Docker on every IPv4 interface (since 0.5.1, at
+  the user's request), so three ways in:
+  - `http://192.168.0.100:7710`: the home network, without Tailscale. Plain http: the login is the
+    only barrier there (Argon2id, 8 failed attempts per IP every 10 minutes; `X-Forwarded-For` is
+    only trusted from loopback and Docker networks, never from the LAN).
+  - `http://mrtn-server:7710`: the tailnet, straight to the Tailscale IP (WireGuard encrypts it).
+    The short address the user wants.
+  - `https://mrtn-server.<tailnet>.ts.net:7711`: `tailscale serve --https=7711` (`deploy/deploy.sh`).
+    Needed for what only works in a secure context: installing the PWA, the service worker,
+    `crypto.subtle`.
   The UI must keep working over plain http (guard every secure-context API).
 - Suwayomi listens on `4567` **only inside the compose network** (no published port, it has no
   auth). Debugging: `docker compose exec library curl suwayomi:4567/api/graphql`.

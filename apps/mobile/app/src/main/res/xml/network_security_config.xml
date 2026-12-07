@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- http permitido para la dirección corta del server (http://<server>:7710 por el TCP de `tailscale serve`:
-     WireGuard ya cifra) y para probar contra la PC desde el emulador (10.0.2.2). Android
-     no deja limitarlo a la tailnet; la app solo abre el server que eligió la persona. -->
+<!-- http permitido: el server se publica en http por la tailnet (http://<server>:7710, WireGuard ya
+     cifra) y por la red de casa (http://<ip>:7710), y para probar contra la PC desde el emulador
+     (10.0.2.2). La app solo abre las direcciones que eligió la persona. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

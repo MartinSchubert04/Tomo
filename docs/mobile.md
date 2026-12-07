@@ -10,7 +10,8 @@ only needs reinstalling when something native changes. The name, colors and vers
 - **Server addresses.** On first launch the app asks for the server address and checks it with
   `GET /api/health` (it has to answer `ok`, `name` and `version`). Without a scheme it tries https
   and http at the same time and keeps the first that answers, https first. Several addresses of
-  the same server can be saved (for example the Tailscale name and the home network IP): the first
+  the same server can be saved (for example `http://<home ip>:7710`, which works without Tailscale,
+  and the Tailscale name for outside): the first
   one is the preferred one. On launch, when a page fails to load and when the network changes, the
   app checks them all at once and opens the preferred one that answers, keeping the current
   screen. Nothing about the tailnet is in the APK (the repo is public). Each address is its own

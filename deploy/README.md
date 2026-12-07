@@ -4,7 +4,7 @@ Two containers from `deploy/docker-compose.yml`:
 
 | Container | What | Port |
 |---|---|---|
-| `library` | API + web interface (Rust binary + the built UI) | `127.0.0.1:7710`; on the tailnet `http://mrtn-server:7710` (`tailscale serve --tcp=7710`) and `https://mrtn-server.<tailnet>.ts.net:7711` (`tailscale serve --https=7711`, for installing the PWA) |
+| `library` | API + web interface (Rust binary + the built UI) | `0.0.0.0:7710` (IPv4): the home network `http://<server ip>:7710` and the tailnet `http://mrtn-server:7710`; plus `https://mrtn-server.<tailnet>.ts.net:7711` (`tailscale serve --https=7711`, for installing the PWA) |
 | `library-suwayomi` | Suwayomi-Server: runs the manga extensions (scrapers) | `4567` inside the compose network only (it has no auth) |
 | `library-flaresolverr` | FlareSolverr: solves Cloudflare challenges for the sources behind it | `8191` inside the compose network only |
 
@@ -33,9 +33,13 @@ LIBRARY_ADMIN_USER=martin ./Tomo/deploy/deploy.sh   # the name is optional (defa
    shown only once**. An existing `.env` is never touched.
 4. Pulls the latest Suwayomi image and runs `docker compose up -d --build`.
 5. Waits for the healthcheck (`library health` → `GET /api/health`).
-6. Publishes the app on the tailnet (once): `tailscale serve --bg --tcp=7710 tcp://127.0.0.1:7710`
-   (→ `http://mrtn-server:7710`) and `tailscale serve --bg --https=7711 http://127.0.0.1:7710`
-   (→ `https://mrtn-server.<tailnet>.ts.net:7711`, a secure context for the PWA).
+6. Publishes https on the tailnet (once): `tailscale serve --bg --https=7711 http://127.0.0.1:7710`
+   (→ `https://mrtn-server.<tailnet>.ts.net:7711`, a secure context for the PWA). The http port
+   7710 is published by Docker on every IPv4 interface, so it needs no `tailscale serve`; before
+   `docker compose up` the script removes the old `tailscale serve --tcp=7710` (up to 0.5.0), which
+   held the port on the Tailscale IP. Not bound to the LAN IP itself: it comes from DHCP, and if it
+   changed Docker couldn't start the container. Reserve it in the router so the phone's saved
+   address keeps working.
 
 ## Books: inbox folder and catalogs
 
