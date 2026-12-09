@@ -157,7 +157,7 @@ type Suggestion = {
 | GET | `/api/manga/{id}` | `MangaDetail`. Uses what Suwayomi already has; asks the source only if it was never fetched or it's older than 6 h |
 | GET | `/api/manga/{id}?refresh=1` | `MangaDetail` asking the source again (pull to refresh) |
 | GET | `/api/manga/{id}/chapters/{chapterId}/pages` | `{ pages: string[] }` image URLs, in order |
-| GET | `/api/manga/{id}/rating` | `Rating \| null`: the work's AniList score. Which AniList entry: the AniList link of its MangaDex page if the manga comes from MangaDex, otherwise a title search (same or almost the same title, or nothing). Cached in `ratings` 7 days (3 when not found). `null` if AniList doesn't know it or didn't answer |
+| GET | `/api/manga/{id}/rating` | `Rating \| null`: the work's AniList score. Which AniList entry: the AniList link of its MangaDex page if the manga comes from MangaDex, otherwise a title search on AniList and, if it isn't there (Spanish titles of the scan sites), on MangaDex, which keeps titles in other languages, using its AniList link (only when one of its titles is the same or almost the same; otherwise nothing). Cached in `ratings` 7 days (3 when not found). `null` if AniList doesn't know it or didn't answer |
 | GET | `/api/img/s/{path}` | proxy to Suwayomi `GET /api/v1/{path}` (covers, pages, extension icons). Streams the body, copies `Content-Type`, adds `Cache-Control: private, max-age=31536000, immutable` (pages and icons) or `max-age=86400` (thumbnails). Only paths that start with `manga/` or `extension/icon/` |
 
 ## Library, progress and history (per user)

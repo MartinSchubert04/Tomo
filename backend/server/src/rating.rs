@@ -1,9 +1,13 @@
 //! Puntaje de cada manga en AniList (puntaje de 0 a 10 y cuántos lo votaron), para verlo en la
-//! ficha y ordenar la biblioteca por calificación. Cuál es la obra en AniList: si el manga viene de
-//! MangaDex, su ficha de MangaDex trae el link a AniList (exacto: los títulos romanizados no
-//! coinciden siempre, "Janbul ui Gisa" en una y "Janburui Gisa" en la otra); si no, se busca por
-//! el título (`anilist::best_match`: igual o casi igual; si no, no hay puntaje). Se guarda en
-//! `ratings`: 7 días si se encontró, 3 si no (las obras nuevas aparecen en AniList después).
+//! ficha y ordenar la biblioteca por calificación. Cuál es la obra en AniList:
+//! 1. si el manga viene de MangaDex, el link a AniList de su ficha de MangaDex (exacto: los títulos
+//!    romanizados no coinciden siempre, "Janbul ui Gisa" en una y "Janburui Gisa" en la otra);
+//! 2. si no, se busca el título en AniList (`anilist::best_match`: igual o casi igual);
+//! 3. si AniList no lo conoce (los títulos en español de los scans: "Mago Infinito"), se busca en
+//!    MangaDex, que guarda los títulos en otros idiomas, y se usa su link a AniList, solo si uno
+//!    de los títulos de esa obra coincide (si no, no hay puntaje: mejor nada que el de otra obra).
+//!
+//! Se guarda en `ratings`: 7 días si se encontró, 3 si no (las obras nuevas aparecen después).
 //!
 //! Se pide al abrir la ficha (`GET /api/manga/{id}/rating`) y, para lo que está en alguna
 //! biblioteca, de a poco después de cada búsqueda de capítulos nuevos (`fill_library`), sin pasarse
@@ -91,7 +95,13 @@ pub async fn rating(s: &AppState, work: &str) -> ApiResult<Option<Rating>> {
     };
     let looked = match linked {
         Some(al) => s.anilist.rating_by_id(al, TIMEOUT).await,
-        None => s.anilist.rating(&title, TIMEOUT).await,
+        None => match s.anilist.rating(&title, TIMEOUT).await {
+            Some(None) => match mangadex_search(s, &title).await {
+                Some(al) => s.anilist.rating_by_id(al, TIMEOUT).await,
+                None => Some(None),
+            },
+            other => other,
+        },
     };
     match looked {
         Some(found) => {
@@ -111,17 +121,16 @@ fn mangadex_uuid(url: &str) -> Option<&str> {
     (id.len() == 36 && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')).then_some(id)
 }
 
-/// El id de AniList de un manga de MangaDex (de los links de su ficha), o nada.
-async fn mangadex_anilist(s: &AppState, url: &str) -> Option<i64> {
+/// Un pedido a la API de MangaDex (`path` con la query), o nada si no contesta bien a tiempo.
+async fn mangadex_get(s: &AppState, path: &str) -> Option<serde_json::Value> {
     let base = s.cfg.mangadex_url.trim_end_matches('/');
     if base.is_empty() {
         return None;
     }
-    let uuid = mangadex_uuid(url)?;
     let ask = async {
         let res = s
             .anilist_img
-            .get(format!("{base}/manga/{uuid}"))
+            .get(format!("{base}/{path}"))
             .header(reqwest::header::USER_AGENT, concat!("library/", env!("CARGO_PKG_VERSION")))
             .send()
             .await
@@ -129,10 +138,45 @@ async fn mangadex_anilist(s: &AppState, url: &str) -> Option<i64> {
         if !res.status().is_success() {
             return None;
         }
-        let v: serde_json::Value = res.json().await.ok()?;
-        v["data"]["attributes"]["links"]["al"].as_str()?.trim().parse::<i64>().ok().filter(|n| *n > 0)
+        res.json::<serde_json::Value>().await.ok()
     };
     tokio::time::timeout(TIMEOUT, ask).await.ok().flatten()
+}
+
+/// El link a AniList de una obra de MangaDex (`data.attributes` de la API).
+fn anilist_link(attrs: &serde_json::Value) -> Option<i64> {
+    attrs["links"]["al"].as_str()?.trim().parse::<i64>().ok().filter(|n| *n > 0)
+}
+
+/// El id de AniList de un manga de MangaDex (de los links de su ficha), o nada.
+async fn mangadex_anilist(s: &AppState, url: &str) -> Option<i64> {
+    let uuid = mangadex_uuid(url)?;
+    let v = mangadex_get(s, &format!("manga/{uuid}")).await?;
+    anilist_link(&v["data"]["attributes"])
+}
+
+/// Busca `title` en MangaDex y devuelve el link a AniList de la obra que se llama así.
+async fn mangadex_search(s: &AppState, title: &str) -> Option<i64> {
+    let q = url::form_urlencoded::Serializer::new(String::new()).append_pair("title", title).append_pair("limit", "5").finish();
+    let v = mangadex_get(s, &format!("manga?{q}")).await?;
+    pick_mangadex(title, &v)
+}
+
+/// De una búsqueda de MangaDex, el link a AniList de la obra que tiene `title` entre sus títulos
+/// (el principal o los alternativos, en cualquier idioma).
+fn pick_mangadex(title: &str, found: &serde_json::Value) -> Option<i64> {
+    let list = found["data"].as_array()?;
+    let names: Vec<Vec<String>> = list
+        .iter()
+        .map(|m| {
+            let a = &m["attributes"];
+            let main = a["title"].as_object().into_iter().flat_map(|o| o.values());
+            let alt = a["altTitles"].as_array().into_iter().flatten().filter_map(|t| t.as_object()).flat_map(|o| o.values());
+            main.chain(alt).filter_map(|v| v.as_str().map(str::to_string)).collect()
+        })
+        .collect();
+    let i = crate::anilist::best_match(title, &names)?;
+    anilist_link(&list[i]["attributes"])
 }
 
 async fn get_rating(State(s): State<AppState>, _u: AuthUser, Path(id): Path<String>) -> ApiResult<Json<Option<Rating>>> {
@@ -186,6 +230,18 @@ pub async fn fill_library(s: &AppState) {
 mod tests {
     use super::*;
     use crate::db::Db;
+
+    #[test]
+    fn mangadex_search_needs_a_matching_title() {
+        let found = serde_json::json!({ "data": [
+            { "attributes": { "title": { "ja-ro": "Futsutsukana Akujo de wa Gozaimasu ga" }, "altTitles": [{ "en": "Though I Am an Inept Villainess" }], "links": { "al": "128807" } } },
+            { "attributes": { "title": { "ko-ro": "Muhanui Mabeopsa" }, "altTitles": [{ "en": "Infinite Mage" }, { "es-la": "Mago Infinito" }], "links": { "al": "159930" } } },
+            { "attributes": { "title": { "en": "Sin link" }, "altTitles": [], "links": null } }
+        ] });
+        assert_eq!(pick_mangadex("Mago Infinito", &found), Some(159930));
+        assert_eq!(pick_mangadex("La Leyenda de la Hoja del Norte", &found), None);
+        assert_eq!(pick_mangadex("Sin link", &found), None);
+    }
 
     #[test]
     fn mangadex_links() {

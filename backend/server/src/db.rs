@@ -155,6 +155,11 @@ CREATE TABLE ratings (
     checked_at INTEGER NOT NULL                 -- ms
 );
 "#,
+    // 5: los "AniList no la conoce" de antes de buscar también por los títulos de MangaDex se
+    // vuelven a buscar.
+    r#"
+DELETE FROM ratings WHERE anilist_id IS NULL;
+"#,
 ];
 
 #[derive(Clone)]
