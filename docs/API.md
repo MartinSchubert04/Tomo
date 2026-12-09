@@ -157,6 +157,7 @@ type Suggestion = {
 | GET | `/api/manga/{id}` | `MangaDetail`. Uses what Suwayomi already has; asks the source only if it was never fetched or it's older than 6 h |
 | GET | `/api/manga/{id}?refresh=1` | `MangaDetail` asking the source again (pull to refresh) |
 | GET | `/api/manga/{id}/chapters/{chapterId}/pages` | `{ pages: string[] }` image URLs, in order |
+| GET | `/api/manga/{id}/rating` | `Rating \| null`: the work's AniList score. Which AniList entry: the AniList link of its MangaDex page if the manga comes from MangaDex, otherwise a title search (same or almost the same title, or nothing). Cached in `ratings` 7 days (3 when not found). `null` if AniList doesn't know it or didn't answer |
 | GET | `/api/img/s/{path}` | proxy to Suwayomi `GET /api/v1/{path}` (covers, pages, extension icons). Streams the body, copies `Content-Type`, adds `Cache-Control: private, max-age=31536000, immutable` (pages and icons) or `max-age=86400` (thumbnails). Only paths that start with `manga/` or `extension/icon/` |
 
 ## Library, progress and history (per user)
@@ -164,7 +165,7 @@ type Suggestion = {
 | Method | Route | Body | Response |
 |---|---|---|---|
 | GET | `/api/library` | | `LibraryEntry[]`, most recently read first |
-| PUT | `/api/library/{workId}` | `{ status?, favorite? }` | `LibraryEntry` (adds it if it wasn't there; default status `reading`) |
+| PUT | `/api/library/{workId}` | `{ status?, favorite? }` | `LibraryEntry \| null`. A status adds it (or moves it). The heart alone adds it without a status (`status: null`, it shows only under Favorites); taking the heart off an entry without a status removes it and returns `null` |
 | DELETE | `/api/library/{workId}` | | 204 |
 | GET | `/api/progress/{workId}` | | `{ last: Progress \| null, chapters: Record<chapterId, Progress> }` |
 | PUT | `/api/progress/{workId}` | `Progress` without `updatedAt` | 204. Saves per chapter and as `last`. The UI sends it at most every 3 s while reading and on leaving |
@@ -175,7 +176,7 @@ type Suggestion = {
 ```ts
 type LibraryEntry = {
   work: WorkCard;
-  status: LibraryStatus;
+  status: LibraryStatus | null;   // null: only there because of the heart
   favorite: boolean;
   addedAt: number;
   lastReadAt: number | null;
@@ -183,7 +184,11 @@ type LibraryEntry = {
   newChapters: number | null;     // manga: unread numbers that arrived after it was added or last read
                                   // (max(upload date, first seen) > max(addedAt, last read)); books: null
   latestChapterAt: number | null; // manga: date of the newest chapter
+  rating: Rating | null;          // manga: AniList score, once looked up (the library updater fills
+                                  // the missing ones, a few at a time)
 };
+
+type Rating = { score: number; votes: number; url: string }; // score 0-10, votes = AniList users who scored it
 
 type HistoryEntry = {
   work: WorkCard;

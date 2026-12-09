@@ -13,6 +13,7 @@ import type {
   HistoryEntry,
   LibraryEntry,
   LibraryStatus,
+  Rating,
   MangaDetail,
   Progress,
   Source,
@@ -245,7 +246,13 @@ for (const [i, status, unread] of [
   [13, "onhold", 0],
 ] as [number, LibraryStatus, number][]) {
   const w = works[i];
-  db.library.set(w.id, { work: w, status, favorite: i === 2, addedAt: now - i * 86400000, lastReadAt: now - i * 3600000, unread, newChapters: i === 9 ? 0 : Math.min(unread, 2), latestChapterAt: now - i * 7200000 });
+  db.library.set(w.id, { work: w, status, favorite: i === 2, addedAt: now - i * 86400000, lastReadAt: now - i * 3600000, unread, newChapters: i === 9 ? 0 : Math.min(unread, 2), latestChapterAt: now - i * 7200000, rating: mockRating(w.id) });
+}
+/** Puntaje inventado y estable por obra (uno de cada cinco sin puntaje, como los que AniList no conoce). */
+function mockRating(id: string): Rating | null {
+  const n = Number(id.slice(1)) || 0;
+  if (!id.startsWith("s") || n % 5 === 3) return null;
+  return { score: Math.round((6.4 + ((n * 37) % 25) / 10) * 10) / 10, votes: [82, 435, 2374, 6502, 9771, 34885][n % 6], url: "https://anilist.co" };
 }
 function seedProgress(id: string, chapter: string, page: number, pages: number, ago: number) {
   const p: Progress = { chapter, position: String(page), fraction: (page + 1) / pages, done: false, updatedAt: now - ago };
@@ -417,6 +424,7 @@ async function handle(method: string, path: string, url: URL, body: unknown): Pr
       const tall = i % 5 === 4;
       return json({ pages: Array.from({ length: tall ? 10 : 18 }, (_, k) => page(k + 1, ch, tall, (i * 30 + k * 7) % 360)) });
     }
+    if (seg[2] === "rating") return json(mockRating(seg[1]));
     return json(d);
   }
 
@@ -425,8 +433,10 @@ async function handle(method: string, path: string, url: URL, body: unknown): Pr
     const id = decodeURIComponent(seg[1]);
     if (method === "DELETE") return db.library.delete(id), empty();
     const w = works.find((x) => x.id === id) ?? books.find((b) => b.id === id)!;
-    const cur = db.library.get(id) ?? { work: w, status: "reading" as LibraryStatus, favorite: false, addedAt: Date.now(), lastReadAt: null, unread: w.kind === "manga" ? 0 : null, newChapters: w.kind === "manga" ? 0 : null, latestChapterAt: null };
-    const n = { ...cur, ...(body as object) };
+    // Como el server: el corazon solo la agrega sin estado, y sacarselo la saca.
+    const cur = db.library.get(id) ?? { work: w, status: null, favorite: false, addedAt: Date.now(), lastReadAt: null, unread: w.kind === "manga" ? 0 : null, newChapters: w.kind === "manga" ? 0 : null, latestChapterAt: null, rating: mockRating(id) };
+    const n = { ...cur, ...(body as object) } as LibraryEntry;
+    if (!n.status && !n.favorite) return db.library.delete(id), json(null);
     db.library.set(id, n);
     return json(n);
   }

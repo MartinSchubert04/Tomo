@@ -11,6 +11,7 @@
     LibraryBig,
     Plus,
     RefreshCw,
+    Star,
     Trash2,
   } from "@lucide/svelte";
   import ChapterList from "../components/ChapterList.svelte";
@@ -18,12 +19,12 @@
   import Img from "../components/Img.svelte";
   import PopMenu, { type PopItem } from "../components/PopMenu.svelte";
   import { api, errText } from "../lib/api";
-  import { chapterShort } from "../lib/format";
+  import { chapterShort, ratingScore, ratingVotes } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import { expand, fadeQuick, pop } from "../lib/motion";
   import { back, go, route } from "../lib/router.svelte";
   import { attempt, toast } from "../lib/toast.svelte";
-  import { LIBRARY_STATUSES, type Chapter, type LibraryEntry, type LibraryStatus, type MangaDetail, type WorkProgress } from "../lib/types";
+  import { LIBRARY_STATUSES, type Chapter, type LibraryEntry, type LibraryStatus, type MangaDetail, type Rating, type WorkProgress } from "../lib/types";
 
   const id = route.params[0] ?? "";
 
@@ -31,6 +32,8 @@
   let error = $state("");
   let progress = $state<WorkProgress>({ last: null, chapters: {} });
   let entry = $state<LibraryEntry | null>(null);
+  // El puntaje de AniList (null mientras carga, si AniList no la conoce o no contesto).
+  let rating = $state<Rating | null>(null);
   let refreshing = $state(false);
   let more = $state(false);
   let menu = $state<{ x: number; y: number; items: PopItem[] } | null>(null);
@@ -48,6 +51,7 @@
   load();
   api.progress(id).then((p) => (progress = p)).catch(() => {});
   api.library().then((l) => (entry = l.find((e) => e.work.id === id) ?? null)).catch(() => {});
+  api.rating(id).then((r) => (rating = r)).catch(() => {});
 
   async function refresh() {
     refreshing = true;
@@ -88,7 +92,7 @@
   async function setStatus(status: LibraryStatus) {
     await attempt(async () => {
       entry = await api.setLibrary(id, { status });
-    }, entry ? undefined : t("manga.added"));
+    }, entry?.status ? undefined : t("manga.added"));
   }
 
   function libraryMenu(e: MouseEvent) {
@@ -98,7 +102,8 @@
       icon: entry?.status === s ? Check : undefined,
       run: () => setStatus(s),
     }));
-    if (entry)
+    // Solo por el corazon no esta "en la biblioteca": se saca con el corazon.
+    if (entry?.status)
       items.push({
         label: t("manga.removeFromLibrary"),
         icon: Trash2,
@@ -111,6 +116,7 @@
     menu = { x: r.left, y: r.bottom + 6, items };
   }
 
+  // El corazon solo la agrega sin estado (va en Favoritos); sacarselo la saca (el server devuelve null).
   async function toggleFav() {
     const fav = !entry?.favorite;
     await attempt(async () => {
@@ -180,6 +186,11 @@
               <button class="chip click" onclick={() => go(`/explore/${manga?.sourceId}`)} title={t("manga.exploreSource", { source: manga.source })}>{manga.source}</button>
             {/if}
             <span class="chip">{t("manga.chapters", { n: groups.length })}</span>
+            {#if rating}
+              <a class="chip click rating" href={rating.url} target="_blank" rel="noreferrer noopener" title={t("manga.ratingHint")} in:fadeQuick>
+                <Star size={12} /><b>{ratingScore(rating)}</b><span class="votes">· {ratingVotes(rating)}</span>
+              </a>
+            {/if}
           </div>
           {#if manga.genres.length}
             <div class="genres">
@@ -194,8 +205,8 @@
                 <BookOpenText size={18} /><span class="ellipsis">{resume.label}</span>
               </button>
             {/if}
-            <button class="btn lg" class:in={!!entry} onclick={libraryMenu}>
-              {#if entry}<LibraryBig size={17} />{t(`status.${entry.status}`)}{:else}<Plus size={17} />{t("manga.addToLibrary")}{/if}
+            <button class="btn lg" class:in={!!entry?.status} onclick={libraryMenu}>
+              {#if entry?.status}<LibraryBig size={17} />{t(`status.${entry.status}`)}{:else}<Plus size={17} />{t("manga.addToLibrary")}{/if}
               <ChevronDown size={15} />
             </button>
             <button class="btn lg icon" class:fav={entry?.favorite} onclick={toggleFav} title={entry?.favorite ? t("manga.unfavorite") : t("manga.favorite")}>
@@ -374,6 +385,17 @@
   }
   .chip.click:hover {
     border-color: var(--accent);
+  }
+  .rating :global(svg) {
+    color: var(--warn);
+    fill: currentColor;
+  }
+  .rating b {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .rating .votes {
+    color: var(--text-3);
   }
   .link-text {
     color: inherit;

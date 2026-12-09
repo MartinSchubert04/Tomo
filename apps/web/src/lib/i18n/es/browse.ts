@@ -80,6 +80,8 @@ export default {
   "library.sort.unread": "Más sin leer",
   "library.sort.added": "Agregado hace poco",
   "library.sort.title": "Título (A-Z)",
+  "library.sort.rating": "Puntaje",
+  "library.noRating": "Sin puntaje",
 
   "manga.chapters": { one: "{n} capítulo", other: "{n} capítulos" },
   "manga.readOf": "{read} de {n} leídos",
@@ -103,6 +105,8 @@ export default {
   "manga.favorite": "Marcar favorito",
   "manga.unfavorite": "Quitar de favoritos",
   "manga.openSite": "Abrir en el sitio",
+  "manga.votes": { one: "{v} voto", other: "{v} votos" },
+  "manga.ratingHint": "Puntaje en AniList, de 0 a 10. Tocá para ver la ficha",
   "manga.refresh": "Buscar capítulos nuevos",
   "manga.failed": "No se pudo abrir este manga",
   "manga.unknownAuthor": "Autor desconocido",

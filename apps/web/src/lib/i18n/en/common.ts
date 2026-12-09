@@ -32,6 +32,16 @@ export default {
   "nav.collapse": "Collapse sidebar",
   "nav.expand": "Expand sidebar",
 
+  "update.title": "Update",
+  "update.version": "Version {v}",
+  "update.checking": "Checking for updates…",
+  "update.downloading": "Downloading {v}… {p}%",
+  "update.ready": "{v} ready · tap to install",
+  "update.readyToast": "{name} {v} is ready: tap Update to install it",
+  "update.latest": "You're on the latest version ({v})",
+  "update.failed": "Couldn't update: {e}",
+  "update.installing": "Installing {v}…",
+
   "time.justNow": "just now",
   "time.sec": "{n} s",
   "time.min": "{n} min",

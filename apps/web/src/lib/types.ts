@@ -90,9 +90,13 @@ export type Progress = {
   updatedAt: number;
 };
 
+/** Puntaje de AniList: 0 a 10 y cuantos usuarios lo votaron. */
+export type Rating = { score: number; votes: number; url: string };
+
 export type LibraryEntry = {
   work: WorkCard;
-  status: LibraryStatus;
+  /** null: esta solo por el corazon (va en Favoritos y se va al sacarselo). */
+  status: LibraryStatus | null;
   favorite: boolean;
   addedAt: number;
   lastReadAt: number | null;
@@ -100,6 +104,8 @@ export type LibraryEntry = {
   /** Sin leer que llegaron despues de agregarlo o de la ultima lectura. */
   newChapters: number | null;
   latestChapterAt: number | null;
+  /** Manga: el puntaje de AniList, si ya se busco y lo tiene. */
+  rating?: Rating | null;
 };
 
 export type HistoryEntry = {

@@ -40,6 +40,7 @@ async fn setup_with(suwayomi: Option<String>, anilist: Option<String>) -> T {
     // Sin Suwayomi: un puerto donde no escucha nadie.
     cfg.suwayomi_url = suwayomi.unwrap_or_else(|| "http://127.0.0.1:9".into());
     cfg.anilist_url = anilist.unwrap_or_default();
+    cfg.mangadex_url.clear();
     // Sin catálogos de libros, Open Library ni carpeta de entrada (eso se prueba en catalogs.rs).
     cfg.archive_url.clear();
     cfg.elejandria_url.clear();
@@ -252,10 +253,13 @@ async fn books_library_and_progress() {
     // Biblioteca.
     let (s, e) = t.json(Method::PUT, &format!("/api/library/{eid}"), Some(&c), Some(json!({ "favorite": true }))).await;
     assert_eq!(s, StatusCode::OK, "{e}");
-    assert_eq!(e["status"], "reading");
+    // Solo el corazón: sin estado (va en Favoritos).
+    assert_eq!(e["status"], Value::Null);
     assert_eq!(e["favorite"], true);
     assert_eq!(e["unread"], Value::Null);
     assert_eq!(e["work"]["title"], "Ficciones");
+    let (_, e) = t.json(Method::PUT, &format!("/api/library/{eid}"), Some(&c), Some(json!({ "status": "reading" }))).await;
+    assert_eq!(e["status"], "reading");
     let (s, _) = t.json(Method::PUT, &format!("/api/library/{eid}"), Some(&c), Some(json!({ "status": "nope" }))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
     let (s, _) = t.json(Method::PUT, "/api/library/b999", Some(&c), Some(json!({}))).await;
@@ -472,7 +476,8 @@ async fn fake_anilist() -> String {
                       "synonyms": ["AoT"], "coverImage": { "medium": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/small/bx53390.jpg" },
                       "format": "MANGA", "countryOfOrigin": "JP", "startDate": { "year": 2009 }, "isAdult": false },
                     { "id": 30002, "title": { "romaji": "Berserk", "english": "Attack Berserk", "native": "ベルセルク" },
-                      "synonyms": [], "coverImage": { "medium": null }, "format": "MANGA", "countryOfOrigin": "JP", "startDate": { "year": 1989 }, "isAdult": false }
+                      "synonyms": [], "coverImage": { "medium": null }, "format": "MANGA", "countryOfOrigin": "JP", "startDate": { "year": 1989 }, "isAdult": false,
+                      "siteUrl": "https://anilist.co/manga/30002", "meanScore": 93, "stats": { "scoreDistribution": [{ "amount": 100 }, { "amount": 50 }] } }
                 ])
             } else {
                 json!([])
@@ -533,4 +538,13 @@ async fn suggestions_and_other_titles() {
     let lines = ndjson(&t, "/api/search?q=Berserk&resolve=1&sources=11", &c).await;
     assert_eq!(lines.len(), 1);
     assert!(lines[0].get("alts").is_none());
+
+    // Puntaje de AniList: en la ficha y en la biblioteca.
+    let (s, r) = t.json(Method::GET, "/api/manga/s7/rating", Some(&c), None).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r, json!({ "score": 9.3, "votes": 150, "url": "https://anilist.co/manga/30002" }));
+    let (_, e) = t.json(Method::PUT, "/api/library/s7", Some(&c), Some(json!({ "status": "reading" }))).await;
+    assert_eq!(e["rating"]["votes"], 150);
+    let (s, _) = t.json(Method::GET, "/api/manga/b1/rating", Some(&c), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
 }

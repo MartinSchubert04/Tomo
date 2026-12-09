@@ -6,7 +6,8 @@
 //
 // La interfaz habla con la app por `LibraryApp.postMessage(json)` (lib/shell.ts), que solo existe
 // en los orígenes de las direcciones guardadas (addWebMessageListener), y la app con la interfaz
-// llamando a `window.__libraryBack()`.
+// llamando a `window.__libraryBack()` y, con el estado de las actualizaciones, a
+// `window.__libraryUpdate(estado)` (lib/appUpdate.svelte.ts).
 package dev.mrtn.library
 
 import android.annotation.SuppressLint
@@ -314,6 +315,16 @@ class MainActivity : ComponentActivity() {
             }
             "immersive" -> readerMode(m.optBoolean("on"))
             "server" -> showSetup(null)
+            "update" -> {
+                // La interfaz muestra las actualizaciones ("Actualizar" en Más y en Ajustes): no
+                // hace falta el diálogo.
+                uiUpdates = true
+                when (m.optString("do")) {
+                    "check" -> checkUpdate(force = true)
+                    "install" -> if (Updater.ready != null) installNow()
+                }
+                pushUpdate()
+            }
         }
     }
 
@@ -354,6 +365,16 @@ class MainActivity : ComponentActivity() {
     // ---- Actualizaciones (Updater.kt) ----
 
     private var checking = false
+    /** La versión que se está bajando (null: ninguna). */
+    private var downloading: String? = null
+    private var progress = 0f
+    /** Se mandó a instalar: Android cierra la app para reemplazarla (o pide confirmar). */
+    private var installing = false
+    /** Cómo terminó la última búsqueda: "latest", "error" o null. */
+    private var lastResult: String? = null
+    private var lastError: String? = null
+    /** La interfaz muestra las actualizaciones (mandó `update`). Si no (un server viejo), diálogo. */
+    private var uiUpdates = false
     /** La versión que ya se ofreció en esta sesión ("Después" no vuelve a preguntar). */
     private var offered: String? = null
     /** Tocó "Actualizar" y fue a dar el permiso de instalar apps: al volver se instala. */
@@ -366,6 +387,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (installing) {
+            // Volvió del diálogo de instalar sin instalar (si instalaba, la app ya no estaría).
+            installing = false
+            pushUpdate()
+        }
         if (wantsInstall && Updater.allowed(this)) {
             wantsInstall = false
             installNow()
@@ -379,31 +405,65 @@ class MainActivity : ComponentActivity() {
         if (Updater.ready != null && fileCallback == null && !isChangingConfigurations && Updater.silent(this)) installNow()
     }
 
-    /** Cada 6 horas busca una versión nueva y la baja en segundo plano. */
-    private fun checkUpdate() {
+    /** El estado para la interfaz: {current, status, version, progress, error}. */
+    private fun pushUpdate() {
+        if (!uiUpdates) return
+        val ready = Updater.ready != null
+        val status = when {
+            !Updater.enabled -> "off"
+            installing && ready -> "installing"
+            ready -> "ready"
+            downloading != null -> "downloading"
+            checking -> "checking"
+            else -> lastResult ?: "idle"
+        }
+        val j = JSONObject().put("current", BuildConfig.VERSION_NAME).put("status", status).put("progress", progress.toDouble())
+        (if (ready) Updater.readyVersion else downloading)?.let { j.put("version", it) }
+        if (status == "error") lastError?.let { j.put("error", it) }
+        web.evaluateJavascript("window.__libraryUpdate && window.__libraryUpdate($j)", null)
+    }
+
+    /** Cada 6 horas (o ya, con `force`: "Actualizar" en la interfaz) busca una versión nueva y la
+     *  baja en segundo plano. */
+    private fun checkUpdate(force: Boolean = false) {
         if (!Updater.enabled || checking) return
-        if (!Updater.due(this)) return offerUpdate()
+        if (!force && !Updater.due(this)) return offerUpdate()
         checking = true
+        lastResult = null
+        pushUpdate()
+        val ctx = applicationContext
         thread {
+            var failed: String? = null
             val v = try {
-                Updater.check(applicationContext)
+                Updater.check(
+                    ctx,
+                    onDownload = { ver -> runOnUiThread { downloading = ver; progress = 0f; pushUpdate() } },
+                    onProgress = { p -> runOnUiThread { progress = p; pushUpdate() } },
+                )
             } catch (e: Exception) {
                 Log.w("library", "no se pudo buscar una actualización: ${e.message}")
+                failed = e.message ?: e.javaClass.simpleName
                 null
             }
             runOnUiThread {
                 checking = false
-                if (v != null && !isFinishing && !isDestroyed) offerUpdate()
+                downloading = null
+                lastResult = if (failed != null) "error" else if (v == null) "latest" else null
+                lastError = failed
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                pushUpdate()
+                if (v != null) offerUpdate()
             }
         }
     }
 
     /** Ofrece instalar la versión bajada, sin interrumpir un lector ni la pantalla del server. Si
-     *  se puede instalar sin preguntar no ofrece nada: se instala al salir de la app (onStop). */
+     *  se puede instalar sin preguntar no ofrece nada: se instala al salir de la app (onStop). Con
+     *  una interfaz que muestra las actualizaciones tampoco: ahí está "Actualizar". */
     private fun offerUpdate() {
         val v = Updater.readyVersion ?: return
         if (Updater.ready == null || offered == v || immersive || setup.visibility == View.VISIBLE || isFinishing) return
-        if (Updater.silent(this)) return
+        if (Updater.silent(this) || uiUpdates) return
         offered = v
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(R.string.update_title)
@@ -421,12 +481,20 @@ class MainActivity : ComponentActivity() {
             return
         }
         getSharedPreferences("library", MODE_PRIVATE).edit().putString("resume", currentRoute()).apply()
+        installing = true
+        pushUpdate()
         val ctx = applicationContext
         thread {
             try {
                 Updater.install(ctx)
             } catch (e: Exception) {
                 Log.w("library", "no se pudo instalar la actualización: ${e.message}")
+                runOnUiThread {
+                    installing = false
+                    lastResult = "error"
+                    lastError = e.message
+                    pushUpdate()
+                }
             }
         }
     }

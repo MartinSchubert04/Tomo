@@ -19,6 +19,7 @@ pub mod library;
 pub mod manga;
 pub mod openlibrary;
 pub mod opds;
+pub mod rating;
 pub mod state;
 pub mod suggest;
 pub mod suwayomi;
@@ -185,6 +186,7 @@ pub fn app(state: AppState) -> Router {
         .merge(manga::routes())
         .merge(suggest::routes())
         .merge(library::routes())
+        .merge(rating::routes())
         .merge(books::routes())
         .merge(catalogs::routes())
         .merge(inbox::routes())

@@ -45,8 +45,9 @@ object Updater {
     }
 
     /** Busca y baja la versión nueva si hay una. Bloquea: llamar fuera del hilo de la UI.
-     *  Devuelve la versión lista para instalar, o null. */
-    fun check(ctx: Context): String? {
+     *  Devuelve la versión lista para instalar, o null. `onDownload` avisa la versión cuando empieza
+     *  a bajarla y `onProgress` cómo va (0 a 1, de a 2 %), desde este mismo hilo. */
+    fun check(ctx: Context, onDownload: (String) -> Unit = {}, onProgress: (Float) -> Unit = {}): String? {
         val update = File(ctx.cacheDir, "update.apk")
         val latest = latest() ?: return null
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(CHECKED, System.currentTimeMillis()).apply()
@@ -56,7 +57,8 @@ object Updater {
             return null
         }
         if (readyVersion == version && ready?.exists() == true) return version
-        download(ctx, latest.getString("url"), latest.getString("sha256"), update)
+        onDownload(version)
+        download(ctx, latest.getString("url"), latest.getString("sha256"), update, onProgress)
         readyVersion = version
         return version
     }
@@ -91,7 +93,7 @@ object Updater {
     }
 
     /** Baja el APK a `dest` si el sha256 coincide con el publicado. */
-    private fun download(ctx: Context, url: String, sha256: String, dest: File) {
+    private fun download(ctx: Context, url: String, sha256: String, dest: File, onProgress: (Float) -> Unit) {
         val part = File(ctx.cacheDir, "update.apk.part")
         ready = null
         val c = URL(url).openConnection() as HttpURLConnection
@@ -100,9 +102,11 @@ object Updater {
         c.setRequestProperty("User-Agent", "LibraryApp/${BuildConfig.VERSION_NAME}")
         try {
             if (c.responseCode != 200) throw IllegalStateException("GitHub returned ${c.responseCode}")
-            if (c.contentLengthLong > MAX_BYTES) throw IllegalStateException("APK too big")
+            val size = c.contentLengthLong
+            if (size > MAX_BYTES) throw IllegalStateException("APK too big")
             val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L
+            var last = 0f
             c.inputStream.use { input ->
                 part.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -113,6 +117,13 @@ object Updater {
                         if (total > MAX_BYTES) throw IllegalStateException("APK too big")
                         out.write(buf, 0, n)
                         digest.update(buf, 0, n)
+                        if (size > 0) {
+                            val p = total.toFloat() / size
+                            if (p - last >= 0.02f) {
+                                last = p
+                                onProgress(p)
+                            }
+                        }
                     }
                 }
             }

@@ -32,6 +32,16 @@ export default {
   "nav.collapse": "Achicar la barra",
   "nav.expand": "Agrandar la barra",
 
+  "update.title": "Actualizar",
+  "update.version": "Versión {v}",
+  "update.checking": "Buscando actualizaciones…",
+  "update.downloading": "Bajando {v}… {p} %",
+  "update.ready": "{v} lista · tocá para instalar",
+  "update.readyToast": "{name} {v} está lista: tocá Actualizar para instalarla",
+  "update.latest": "Ya tenés la última versión ({v})",
+  "update.failed": "No se pudo actualizar: {e}",
+  "update.installing": "Instalando {v}…",
+
   "time.justNow": "recién",
   "time.sec": "{n} s",
   "time.min": "{n} min",

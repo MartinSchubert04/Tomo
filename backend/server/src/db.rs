@@ -142,6 +142,19 @@ CREATE TABLE catalogs (
     added_at INTEGER NOT NULL
 );
 "#,
+    // 4: `listed` = 0 si la obra está en la biblioteca solo por el corazón (sin estado elegido: va
+    // en Favoritos y se va al sacarle el corazón). Y el puntaje de AniList de cada manga.
+    r#"
+ALTER TABLE library ADD COLUMN listed INTEGER NOT NULL DEFAULT 1;
+CREATE TABLE ratings (
+    work_id    TEXT PRIMARY KEY,
+    anilist_id INTEGER,                         -- NULL: AniList no la conoce
+    score      REAL,                            -- 0 a 10
+    votes      INTEGER,
+    url        TEXT,
+    checked_at INTEGER NOT NULL                 -- ms
+);
+"#,
 ];
 
 #[derive(Clone)]

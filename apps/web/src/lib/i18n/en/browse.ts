@@ -80,6 +80,8 @@ export default {
   "library.sort.unread": "Most unread",
   "library.sort.added": "Recently added",
   "library.sort.title": "Title (A-Z)",
+  "library.sort.rating": "Rating",
+  "library.noRating": "No rating",
 
   "manga.chapters": { one: "{n} chapter", other: "{n} chapters" },
   "manga.readOf": "{read} of {n} read",
@@ -103,6 +105,8 @@ export default {
   "manga.favorite": "Favorite",
   "manga.unfavorite": "Remove from favorites",
   "manga.openSite": "Open on the site",
+  "manga.votes": { one: "{v} vote", other: "{v} votes" },
+  "manga.ratingHint": "AniList score, out of 10. Tap to open it on AniList",
   "manga.refresh": "Check for new chapters",
   "manga.failed": "Couldn't open this manga",
   "manga.unknownAuthor": "Unknown author",

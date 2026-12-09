@@ -4,7 +4,9 @@
   import {
     BookOpen,
     ChevronsLeft,
+    CircleArrowUp,
     Compass,
+    Download,
     History,
     House,
     LibraryBig,
@@ -21,6 +23,7 @@
   import Confirm from "./components/Confirm.svelte";
   import Logo from "./components/Logo.svelte";
   import SearchBar, { focusSearch } from "./components/SearchBar.svelte";
+  import { appUpdate, tapUpdate, updateLine } from "./lib/appUpdate.svelte";
   import { confirmState } from "./lib/confirm.svelte";
   import { t } from "./lib/i18n.svelte";
   import { flipMs, ms, rise, toastIn } from "./lib/motion";
@@ -56,6 +59,8 @@
   // En la app de Android los lectores van sin las barras del sistema.
   $effect(() => shellImmersive(full));
   const View = $derived(viewComponent(route.view));
+  // "Actualizar" de la app de Android (lib/appUpdate.svelte.ts): solo si la app lo sabe hacer.
+  const upd = $derived(appUpdate.s && appUpdate.s.status !== "off" ? appUpdate.s : null);
 
   // Cada vista recuerda donde estaba el scroll (al volver con "atras" queda igual).
   let content = $state<HTMLElement>();
@@ -209,7 +214,7 @@
           </a>
         {/each}
         <button class="tab" class:on={moreOpen || ["history", "settings", "admin"].includes(route.view)} onclick={() => (moreOpen = !moreOpen)}>
-          <Menu size={21} />
+          <span class="tab-ic"><Menu size={21} />{#if upd?.status === "ready"}<span class="dot" aria-hidden="true"></span>{/if}</span>
           <span>{t("nav.more")}</span>
         </button>
       </nav>
@@ -220,6 +225,16 @@
           <a href="#/settings" class="nav-item" onclick={(e) => nav(e, "/settings")}><Settings size={18} /><span>{t("nav.settings")}</span></a>
           {#if session.user.admin}
             <a href="#/admin" class="nav-item" onclick={(e) => nav(e, "/admin")}><Shield size={18} /><span>{t("nav.admin")}</span></a>
+          {/if}
+          {#if upd}
+            <button class="nav-item update" class:ready={upd.status === "ready"} onclick={tapUpdate}>
+              {#if upd.status === "ready"}<CircleArrowUp size={18} />{:else}<Download size={18} />{/if}
+              <span class="upd">
+                <span>{t("update.title")}</span>
+                <span class="upd-sub">{updateLine(upd)}</span>
+                {#if upd.status === "downloading"}<span class="upd-bar"><span style="transform: scaleX({upd.progress ?? 0})"></span></span>{/if}
+              </span>
+            </button>
           {/if}
           <button class="nav-item" onclick={logout}><LogOut size={18} /><span>{t("nav.logout")} · {session.user.name}</span></button>
         </div>
@@ -586,6 +601,59 @@
     .more-sheet .nav-item {
       height: 46px;
       font-size: 14.5px;
+    }
+    .more-sheet .update {
+      height: auto;
+      min-height: 52px;
+      padding-block: 7px;
+      text-align: left;
+    }
+    .update.ready :global(svg) {
+      color: var(--accent);
+    }
+    .upd {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+    .upd-sub {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .update.ready .upd-sub {
+      color: var(--accent);
+    }
+    .upd-bar {
+      height: 3px;
+      margin-top: 3px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      overflow: hidden;
+    }
+    .upd-bar span {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      transform-origin: left;
+      transition: transform 0.3s ease;
+    }
+    .tab-ic {
+      position: relative;
+      display: grid;
+    }
+    .dot {
+      position: absolute;
+      top: -2px;
+      right: -4px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 2px var(--sidebar);
     }
     .toasts {
       left: 12px;

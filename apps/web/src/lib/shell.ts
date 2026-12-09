@@ -3,7 +3,8 @@
 // navegador no existe y todo esto no hace nada.
 //
 // Mensajes a la app: `theme` (el fondo del tema, para las barras del sistema), `immersive` (los
-// lectores: sin barras y la pantalla prendida) y `server` (la pantalla de las direcciones del server).
+// lectores: sin barras y la pantalla prendida), `server` (la pantalla de las direcciones del server)
+// y `update` (las actualizaciones de la app, lib/appUpdate.svelte.ts).
 // La app llama a `window.__libraryBack()` con el botón atrás: true si la interfaz lo usó, false
 // para que la app pase a segundo plano. Solo se agregan mensajes, nunca se cambian: un APK viejo
 // ignora los que no conoce.
@@ -15,7 +16,7 @@ const bridge = (window as unknown as { LibraryApp?: Bridge }).LibraryApp;
 /** Corre adentro de la app de Android. */
 export const inApp = !!bridge;
 
-function send(m: Record<string, unknown>) {
+export function send(m: Record<string, unknown>) {
   try {
     bridge?.postMessage(JSON.stringify(m));
   } catch {}

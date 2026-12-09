@@ -2,7 +2,8 @@
   // Ajustes: apariencia (idioma, tema, paleta, reducir animaciones), lectura (los valores por
   // defecto del lector en este dispositivo), fuentes (fijadas, NSFW) y la cuenta (contraseña,
   // salir). Las secciones recuerdan si estan abiertas.
-  import { ArrowDown, ArrowUp, BookOpenText, Keyboard, KeyRound, LogOut, Palette, Puzzle, Server, UserRound, X } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, BookOpenText, CircleArrowUp, Download, Keyboard, KeyRound, LogOut, Palette, Puzzle, Server, UserRound, X } from "@lucide/svelte";
+  import { appUpdate, tapUpdate, updateLine } from "../lib/appUpdate.svelte";
   import { chapterLangs, DEFAULT_CHAPTER_LANGS, langBadge } from "../lib/chapters";
   import { SHORTCUTS } from "../lib/shortcuts";
   import Section from "../components/Section.svelte";
@@ -282,6 +283,11 @@
       <div class="row-btns">
         <button class="btn danger" onclick={logout}><LogOut size={15} />{t("nav.logout")}</button>
         {#if inApp}<button class="btn" onclick={openServers}><Server size={15} />{t("settings.servers")}</button>{/if}
+        {#if appUpdate.s && appUpdate.s.status !== "off"}
+          <button class="btn" class:primary={appUpdate.s.status === "ready"} onclick={tapUpdate}>
+            {#if appUpdate.s.status === "ready"}<CircleArrowUp size={15} />{:else}<Download size={15} />{/if}{t("update.title")} · {updateLine(appUpdate.s)}
+          </button>
+        {/if}
       </div>
     </Section>
   </div>

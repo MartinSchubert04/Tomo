@@ -17,6 +17,7 @@ import type {
   HistoryEntry,
   LibraryEntry,
   LibraryStatus,
+  Rating,
   MangaDetail,
   Me,
   Progress,
@@ -127,10 +128,13 @@ export const api = {
   // manga
   manga: (id: string, refresh = false) => req<MangaDetail>("GET", `/manga/${enc(id)}` + (refresh ? "?refresh=1" : "")),
   pages: (id: string, chapter: string) => req<{ pages: string[] }>("GET", `/manga/${enc(id)}/chapters/${enc(chapter)}/pages`),
+  /** Puntaje de AniList (null si AniList no la conoce o no contesto). */
+  rating: (id: string) => req<Rating | null>("GET", `/manga/${enc(id)}/rating`),
 
   // biblioteca y progreso
   library: () => req<LibraryEntry[]>("GET", "/library"),
-  setLibrary: (id: string, p: { status?: LibraryStatus; favorite?: boolean }) => req<LibraryEntry>("PUT", `/library/${enc(id)}`, p),
+  /** null: se fue de la biblioteca (estaba solo por el corazon y se lo sacaron). */
+  setLibrary: (id: string, p: { status?: LibraryStatus; favorite?: boolean }) => req<LibraryEntry | null>("PUT", `/library/${enc(id)}`, p),
   removeLibrary: (id: string) => req<void>("DELETE", `/library/${enc(id)}`),
   progress: (id: string) => req<WorkProgress>("GET", `/progress/${enc(id)}`),
   saveProgress: (id: string, p: Omit<Progress, "updatedAt">) => req<void>("PUT", `/progress/${enc(id)}`, p),

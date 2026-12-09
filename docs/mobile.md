@@ -40,6 +40,11 @@ main frame only. In a browser it doesn't exist and `shell.ts` does nothing.
 | `{"t":"theme","bg":"#rrggbb"}` | on load and on every theme change |
 | `{"t":"immersive","on":bool}` | entering or leaving a reader |
 | `{"t":"server"}` | "Direcciones del server" in Settings → Account or on the login screen |
+| `{"t":"update","do":"state"\|"check"\|"install"}` | on load (`state`) and on "Actualizar" (`check`, or `install` when it's ready) |
+
+The app answers `update` by calling `window.__libraryUpdate({ current, status, version?, progress?,
+error? })` every time the state changes (`status`: `off` in debug builds, `idle`, `checking`,
+`downloading`, `ready`, `installing`, `latest`, `error`; see `lib/appUpdate.svelte.ts`).
 
 The app calls `window.__libraryBack()` on the back button: `true` if the interface used it,
 `false` to send the app to the background. Messages are only ever added, never changed: an old APK
@@ -57,9 +62,16 @@ APK in the background and check its sha256 against the JSON; Android checks the 
   permission, and the app itself installed the current version, so not the first manual
   install), it installs when you leave the app, unless a file picker is open. The current screen
   is saved and the new version opens on it.
-- Otherwise, when you're not in a reader or on the server screen, a dialog offers it: "Actualizar"
-  opens the permission setting the first time and then the system's install dialog; "Después"
-  doesn't ask again until the app restarts.
+- "Actualizar" (in Más on the phone, and in Settings → Account), like Haze's: it shows the installed
+  version, "Bajando 0.6.0… 42 %" or "0.6.0 lista · tocá para instalar" (with a dot on Más). Tapping
+  checks right away or installs what's ready; Android closes the app to replace it and it reopens on
+  the same screen (Android doesn't relaunch it by itself). The first time it opens the "Install
+  unknown apps" setting, and while the current version was installed by hand Android asks to
+  confirm.
+- With an interface older than that (it never sends `update`), when you're not in a reader or on
+  the server screen, a dialog offers it instead: "Actualizar" opens the permission setting the
+  first time and then the system's install dialog; "Después" doesn't ask again until the app
+  restarts.
 
 ## Publishing
 

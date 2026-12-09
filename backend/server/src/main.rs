@@ -71,6 +71,9 @@ fn config_from_env() -> anyhow::Result<Config> {
     if let Ok(a) = std::env::var("LIBRARY_ANILIST_URL") {
         cfg.anilist_url = a.trim().to_string();
     }
+    if let Ok(a) = std::env::var("LIBRARY_MANGADEX_URL") {
+        cfg.mangadex_url = a.trim().trim_end_matches('/').to_string();
+    }
     // Catálogos de libros: cada uno se apaga con su variable vacía.
     for (name, field) in [
         ("LIBRARY_ARCHIVE_URL", &mut cfg.archive_url),

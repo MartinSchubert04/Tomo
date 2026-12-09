@@ -464,6 +464,21 @@ impl Suwayomi {
         Ok(card(&d.manga))
     }
 
+    /// La dirección del manga en su sitio, desde lo que Suwayomi ya tiene.
+    pub async fn real_url(&self, id: i64) -> Result<Option<String>, ApiError> {
+        #[derive(Deserialize)]
+        struct D {
+            manga: U,
+        }
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct U {
+            real_url: Option<String>,
+        }
+        let d: D = self.gql("query($id: Int!) { manga(id: $id) { realUrl } }", json!({ "id": id }), Self::QUICK).await.map_err(not_found_if_missing)?;
+        Ok(d.manga.real_url)
+    }
+
     /// URLs (`/api/img/s/...`) de las páginas de un capítulo, en orden.
     pub async fn pages(&self, chapter_id: i64) -> Result<Vec<String>, ApiError> {
         #[derive(Deserialize)]

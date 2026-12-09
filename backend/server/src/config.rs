@@ -20,6 +20,8 @@ pub struct Config {
     pub update_every: Option<Duration>,
     /// GraphQL de AniList para las sugerencias (títulos en otros idiomas). Vacío = sin AniList.
     pub anilist_url: String,
+    /// API de MangaDex: de los mangas de MangaDex se saca su ficha de AniList (el puntaje). Vacío = no se usa.
+    pub mangadex_url: String,
     /// Catálogos de libros de fábrica. Vacío = ese catálogo no se ofrece.
     pub archive_url: String,
     pub elejandria_url: String,
@@ -56,6 +58,7 @@ impl Config {
             max_upload_bytes: 1024 * 1024 * 1024,
             update_every: Some(Duration::from_secs(6 * 3600)),
             anilist_url: DEFAULT_ANILIST_URL.into(),
+            mangadex_url: "https://api.mangadex.org".into(),
             archive_url: "https://archive.org".into(),
             elejandria_url: "https://www.elejandria.com".into(),
             textos_url: "https://www.textos.info/opds".into(),

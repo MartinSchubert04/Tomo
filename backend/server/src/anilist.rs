@@ -1,12 +1,13 @@
 //! Títulos de manga en otros idiomas, desde AniList (GraphQL público, sin cuenta). Sirve para que
 //! buscar "attack on titan" encuentre "Shingeki no Kyojin" en las fuentes en español: AniList
-//! devuelve el romaji, el inglés, el nativo y los sinónimos de cada obra.
+//! devuelve el romaji, el inglés, el nativo y los sinónimos de cada obra. También el puntaje y los
+//! votos de una obra (`rating`, lo guarda `rating.rs`).
 //!
 //! Cuidados (AniList anda degradado a 30 pedidos por minuto):
 //! - caché en memoria por búsqueda normalizada, 24 h, ~500 entradas (se tiran las más viejas);
 //! - tope propio de 25 pedidos por minuto para todo el server: pasado eso no se pregunta (las
 //!   sugerencias salen solo con lo local) en vez de comerse un 429;
-//! - tiempo máximo por pedido (2.5 s en las sugerencias, 1 s al resolver un Enter);
+//! - tiempo máximo por pedido (2.5 s en las sugerencias, 1 s al resolver un Enter, 4 s el puntaje);
 //! - si AniList falla, nunca falla el endpoint: se devuelve vacío.
 //!
 //! El navegador nunca le habla a AniList: las portadas pasan por `/api/img/al/...`.
@@ -61,6 +62,17 @@ impl Media {
     }
 }
 
+/// El puntaje de una obra en AniList.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rating {
+    pub id: i64,
+    /// 0 a 10 (el promedio de los usuarios de AniList, que lo dan de 0 a 100).
+    pub score: f64,
+    /// Cuántos usuarios le pusieron nota.
+    pub votes: i64,
+    pub url: String,
+}
+
 #[derive(Clone)]
 pub struct AniList {
     url: String,
@@ -97,21 +109,16 @@ impl AniList {
         }
         // Caché y tope por minuto (sin await con el lock tomado).
         {
-            let mut inner = self.inner.lock().unwrap_or_else(|p| p.into_inner());
+            let inner = self.inner.lock().unwrap_or_else(|p| p.into_inner());
             if let Some((at, v)) = inner.cache.get(&key) {
                 if at.elapsed() < CACHE_TTL {
                     return v.clone();
                 }
             }
-            let now = Instant::now();
-            while inner.sent.front().is_some_and(|t| now.duration_since(*t) > Duration::from_secs(60)) {
-                inner.sent.pop_front();
-            }
-            if inner.sent.len() >= PER_MINUTE {
-                tracing::debug!("anilist: tope por minuto, sin preguntar por {q:?}");
-                return Arc::default();
-            }
-            inner.sent.push_back(now);
+        }
+        if !self.slot() {
+            tracing::debug!("anilist: tope por minuto, sin preguntar por {q:?}");
+            return Arc::default();
         }
         let res = match tokio::time::timeout(timeout, self.fetch(q)).await {
             Ok(Ok(v)) => Arc::new(v),
@@ -134,6 +141,83 @@ impl AniList {
             }
         }
         res
+    }
+
+    /// Anota un pedido si queda lugar en el tope por minuto (compartido por todo el server).
+    fn slot(&self) -> bool {
+        let mut inner = self.inner.lock().unwrap_or_else(|p| p.into_inner());
+        let now = Instant::now();
+        while inner.sent.front().is_some_and(|t| now.duration_since(*t) > Duration::from_secs(60)) {
+            inner.sent.pop_front();
+        }
+        if inner.sent.len() >= PER_MINUTE {
+            return false;
+        }
+        inner.sent.push_back(now);
+        true
+    }
+
+    /// El puntaje de la obra que se llama `title`. `Some(None)`: AniList no la conoce (o no tiene
+    /// votos); `None`: no se pudo preguntar (tope por minuto, error o tiempo), no hay que guardarlo.
+    pub async fn rating(&self, title: &str, timeout: Duration) -> Option<Option<Rating>> {
+        if !self.enabled() || normalize(title).chars().count() < 2 {
+            return Some(None);
+        }
+        if !self.slot() {
+            return None;
+        }
+        match tokio::time::timeout(timeout, self.fetch_rating(title)).await {
+            Ok(Ok(r)) => Some(r),
+            Ok(Err(e)) => {
+                tracing::debug!("anilist: puntaje de {title:?}: {e:#}");
+                None
+            }
+            Err(_) => None,
+        }
+    }
+
+    /// El puntaje de la obra `id` de AniList (cuando se sabe cuál es, por ejemplo por MangaDex).
+    pub async fn rating_by_id(&self, id: i64, timeout: Duration) -> Option<Option<Rating>> {
+        if !self.enabled() {
+            return Some(None);
+        }
+        if !self.slot() {
+            return None;
+        }
+        const QUERY: &str = "query($id:Int){Media(id:$id,type:MANGA){id siteUrl title{romaji english native} synonyms meanScore averageScore stats{scoreDistribution{amount}}}}";
+        let fetch = async {
+            let res = self.http.post(&self.url).json(&json!({ "query": QUERY, "variables": { "id": id } })).send().await?;
+            // Un id que AniList no tiene (borrado o fusionado) da 404.
+            if res.status() == reqwest::StatusCode::NOT_FOUND {
+                return Ok(None);
+            }
+            let body: OneResp = res.error_for_status()?.json().await?;
+            anyhow::Ok(body.data.media.and_then(ScoreMedia::rating))
+        };
+        match tokio::time::timeout(timeout, fetch).await {
+            Ok(Ok(r)) => Some(r),
+            Ok(Err(e)) => {
+                tracing::debug!("anilist: puntaje de {id}: {e:#}");
+                None
+            }
+            Err(_) => None,
+        }
+    }
+
+    async fn fetch_rating(&self, title: &str) -> anyhow::Result<Option<Rating>> {
+        const QUERY: &str = "query($q:String){Page(perPage:8){media(search:$q,type:MANGA,sort:SEARCH_MATCH){id siteUrl title{romaji english native} synonyms meanScore averageScore stats{scoreDistribution{amount}}}}}";
+        let res = self
+            .http
+            .post(&self.url)
+            .json(&json!({ "query": QUERY, "variables": { "q": title } }))
+            .send()
+            .await?
+            .error_for_status()?;
+        let body: ScoreResp = res.json().await?;
+        let mut found = body.data.page.media;
+        let names: Vec<Vec<String>> = found.iter().map(|m| m.names()).collect();
+        let Some(i) = best_match(title, &names) else { return Ok(None) };
+        Ok(found.swap_remove(i).rating())
     }
 
     async fn fetch(&self, q: &str) -> anyhow::Result<Vec<Media>> {
@@ -190,6 +274,94 @@ struct RawCover {
 #[derive(Deserialize)]
 struct RawDate {
     year: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct ScoreResp {
+    data: ScoreData,
+}
+#[derive(Deserialize)]
+struct OneResp {
+    data: OneData,
+}
+#[derive(Deserialize)]
+struct OneData {
+    #[serde(rename = "Media")]
+    media: Option<ScoreMedia>,
+}
+#[derive(Deserialize)]
+struct ScoreData {
+    #[serde(rename = "Page")]
+    page: ScorePage,
+}
+#[derive(Deserialize)]
+struct ScorePage {
+    media: Vec<ScoreMedia>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ScoreMedia {
+    id: i64,
+    site_url: Option<String>,
+    title: RawTitle,
+    #[serde(default)]
+    synonyms: Vec<String>,
+    mean_score: Option<i64>,
+    average_score: Option<i64>,
+    stats: Option<ScoreStats>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ScoreStats {
+    #[serde(default)]
+    score_distribution: Vec<ScoreAmount>,
+}
+#[derive(Deserialize)]
+struct ScoreAmount {
+    #[serde(default)]
+    amount: i64,
+}
+
+impl ScoreMedia {
+    /// Sin votos no hay puntaje.
+    fn rating(self) -> Option<Rating> {
+        let votes: i64 = self.stats.as_ref().map(|s| s.score_distribution.iter().map(|d| d.amount).sum()).unwrap_or(0);
+        let score = self.mean_score.or(self.average_score).filter(|s| *s > 0)?;
+        if votes == 0 {
+            return None;
+        }
+        let url = self.site_url.filter(|u| u.starts_with("https://anilist.co/")).unwrap_or_else(|| format!("https://anilist.co/manga/{}", self.id));
+        Some(Rating { id: self.id, score: score as f64 / 10.0, votes, url })
+    }
+
+    fn names(&self) -> Vec<String> {
+        let t = &self.title;
+        t.romaji.iter().chain(t.english.iter()).chain(t.native.iter()).chain(self.synonyms.iter()).cloned().collect()
+    }
+}
+
+/// Cuál de las obras que devolvió AniList es la que se llama `title`: la primera con un título
+/// igual (normalizado); si ninguna, la primera muy parecida (casi las mismas palabras: "Solo
+/// Leveling: Ragnarok" y "Solo Leveling - Ragnarok (Official)"). Si no, ninguna: es preferible no
+/// mostrar puntaje a mostrar el de otra obra.
+pub fn best_match(title: &str, candidates: &[Vec<String>]) -> Option<usize> {
+    let want = normalize(title);
+    if want.is_empty() {
+        return None;
+    }
+    if let Some(i) = candidates.iter().position(|names| names.iter().any(|n| normalize(n) == want)) {
+        return Some(i);
+    }
+    let words = |s: &str| s.split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect::<std::collections::HashSet<_>>();
+    let a = words(&want);
+    candidates.iter().position(|names| {
+        names.iter().any(|n| {
+            let b = words(&normalize(n));
+            let common = a.intersection(&b).count() as f64;
+            let all = a.union(&b).count() as f64;
+            all > 0.0 && common / all >= 0.75
+        })
+    })
 }
 
 impl From<RawMedia> for Media {
@@ -285,6 +457,20 @@ mod tests {
         );
         assert_eq!(proxied_cover("https://evil.example/file/anilistcdn/x.jpg"), None);
         assert!(!allowed_cover_path("file/anilistcdn/../x"));
+    }
+
+    #[test]
+    fn matches_titles() {
+        let c = vec![
+            vec!["Kimetsu no Yaiba".to_string(), "Demon Slayer".to_string()],
+            vec!["Janbul-ui Gisa".to_string(), "Knight of the Frozen Flame".to_string()],
+        ];
+        assert_eq!(best_match("Janbul ui Gisa", &c), Some(1));
+        assert_eq!(best_match("demon slayer", &c), Some(0));
+        assert_eq!(best_match("La venganza del sabueso", &c), None);
+        let c = vec![vec!["Na Honjaman Level Up: Ragnarok".to_string(), "Solo Leveling: Ragnarok".to_string()]];
+        assert_eq!(best_match("Solo Leveling - Ragnarok (Official)", &c), Some(0));
+        assert_eq!(best_match("Solo Leveling", &c), None);
     }
 
     #[test]

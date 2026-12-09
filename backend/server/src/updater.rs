@@ -1,12 +1,12 @@
 //! Búsqueda de capítulos nuevos: 30 s después de arrancar y después cada `LIBRARY_UPDATE_HOURS`,
 //! le pide a la fuente los capítulos de cada manga que esté en la biblioteca de alguien (3 a la
 //! vez) y los guarda en `chapters`/`manga_meta`. De ahí salen `unread` y `latestChapterAt` de
-//! `GET /api/library`.
+//! `GET /api/library`. Después, los puntajes de AniList que falten (`rating::fill_library`).
 use std::time::Duration;
 
 use futures_util::{stream, StreamExt};
 
-use crate::{library::save_chapters, state::AppState, suwayomi::manga_id};
+use crate::{library::save_chapters, rating, state::AppState, suwayomi::manga_id};
 
 const PARALLEL: usize = 3;
 
@@ -14,6 +14,7 @@ pub async fn run(s: AppState, every: Duration) {
     tokio::time::sleep(Duration::from_secs(30)).await;
     loop {
         update_all(&s).await;
+        rating::fill_library(&s).await;
         tokio::time::sleep(every).await;
     }
 }

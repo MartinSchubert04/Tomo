@@ -1,4 +1,5 @@
-//! Datos por usuario: biblioteca (estado, favorito), progreso por capítulo, historial ("Seguir
+//! Datos por usuario: biblioteca (estado, favorito; lo que entra solo por el corazón no tiene
+//! estado y se va al sacárselo), progreso por capítulo, historial ("Seguir
 //! leyendo"). Y la copia de las tarjetas de manga (`works`) y sus capítulos (`chapters`), que se
 //! guardan al abrir una ficha, al agregar a la biblioteca o al leer, para que la biblioteca y el
 //! historial carguen sin preguntarle a Suwayomi.
@@ -116,7 +117,7 @@ pub fn save_chapters(c: &Connection, work: &str, chapters: &[Chapter]) -> rusqli
 
 /// Se asegura de que haya una tarjeta guardada de la obra (manga: la pide a Suwayomi si falta;
 /// libro: 404 si no existe).
-async fn ensure_card(s: &AppState, work: &str) -> ApiResult<()> {
+pub async fn ensure_card(s: &AppState, work: &str) -> ApiResult<()> {
     match parse_work(work)? {
         WorkRef::Book(id) => {
             let exists = s.db.call(move |c| Ok(c.query_row("SELECT 1 FROM books WHERE id = ?1", [id], |_| Ok(())).optional()?.is_some())).await?;
@@ -184,7 +185,8 @@ const CHAPTER_READ: &str = "EXISTS (SELECT 1 FROM progress p JOIN chapters c2 ON
 #[serde(rename_all = "camelCase")]
 pub struct LibraryEntry {
     work: WorkCard,
-    status: String,
+    /// None: está solo por el corazón (no se eligió un estado).
+    status: Option<String>,
     favorite: bool,
     added_at: i64,
     last_read_at: Option<i64>,
@@ -193,6 +195,8 @@ pub struct LibraryEntry {
     /// "Capítulos nuevos en tu biblioteca"). `unread` cuenta todos los no leídos.
     new_chapters: Option<i64>,
     latest_chapter_at: Option<i64>,
+    /// Manga: el puntaje de AniList, si ya se buscó y lo tiene (`rating.rs`).
+    rating: Option<crate::rating::Rating>,
 }
 
 fn library_entries(c: &Connection, uid: i64, only: Option<&str>) -> rusqlite::Result<Vec<LibraryEntry>> {
@@ -205,12 +209,14 @@ fn library_entries(c: &Connection, uid: i64, only: Option<&str>) -> rusqlite::Re
                 (SELECT COUNT(DISTINCT {{GROUP}}) FROM chapters ch WHERE ch.work_id = l.work_id AND NOT {{READ}}),
                 (SELECT COUNT(DISTINCT {{GROUP}}) FROM chapters ch WHERE ch.work_id = l.work_id
                     AND MAX(ch.date, ch.found_at) > MAX(l.added_at, COALESCE(lr.updated_at, 0))
-                    AND NOT {{READ}})
+                    AND NOT {{READ}}),
+                l.listed, r.score, r.votes, r.url
          FROM library l
          LEFT JOIN last_read lr ON lr.user_id = l.user_id AND lr.work_id = l.work_id
          LEFT JOIN works w ON w.id = l.work_id
          LEFT JOIN books b ON l.work_id = 'b' || b.id
          LEFT JOIN manga_meta mm ON mm.work_id = l.work_id
+         LEFT JOIN ratings r ON r.work_id = l.work_id AND r.anilist_id IS NOT NULL
          WHERE l.user_id = ?1 {}
          ORDER BY lr.updated_at IS NULL, lr.updated_at DESC, l.added_at DESC",
         if only.is_some() { "AND l.work_id = ?2" } else { "" }
@@ -228,15 +234,21 @@ fn library_entries(c: &Connection, uid: i64, only: Option<&str>) -> rusqlite::Re
         let total: i64 = r.get(12)?;
         let unread: i64 = r.get(13)?;
         let fresh: i64 = r.get(14)?;
+        let listed: bool = r.get(15)?;
+        let rating = match (r.get::<_, Option<f64>>(16)?, r.get::<_, Option<i64>>(17)?, r.get::<_, Option<String>>(18)?) {
+            (Some(score), Some(votes), Some(url)) => Some(crate::rating::Rating { score, votes, url }),
+            _ => None,
+        };
         Ok(LibraryEntry {
             work: card_from_row(&work, r.get(5)?, r.get(6)?, r.get(7)?, book),
-            status: r.get(1)?,
+            status: if listed { Some(r.get(1)?) } else { None },
             favorite: r.get(2)?,
             added_at: r.get(3)?,
             last_read_at: r.get(4)?,
             unread: (is_manga && total > 0).then_some(unread),
             new_chapters: (is_manga && total > 0).then_some(fresh),
             latest_chapter_at: if is_manga { r.get(11)? } else { None },
+            rating,
         })
     };
     let rows = match only {
@@ -257,7 +269,10 @@ struct LibraryBody {
     favorite: Option<bool>,
 }
 
-async fn put_library(State(s): State<AppState>, u: AuthUser, Path(work): Path<String>, Json(b): Json<LibraryBody>) -> ApiResult<Json<LibraryEntry>> {
+/// Elegir un estado la agrega (o la cambia de lista). El corazón solo la agrega sin estado: queda en
+/// Favoritos y, al sacárselo, se va de la biblioteca (devuelve `null`). Si ya tenía estado, el
+/// corazón no la saca.
+async fn put_library(State(s): State<AppState>, u: AuthUser, Path(work): Path<String>, Json(b): Json<LibraryBody>) -> ApiResult<Json<Option<LibraryEntry>>> {
     if let Some(st) = &b.status {
         if !STATUSES.contains(&st.as_str()) {
             return Err(ApiError::bad_request("Unknown status"));
@@ -265,18 +280,22 @@ async fn put_library(State(s): State<AppState>, u: AuthUser, Path(work): Path<St
     }
     ensure_card(&s, &work).await?;
     let uid = u.user.id;
-    let entry = s
-        .db
-        .call(move |c| {
-            c.execute(
-                "INSERT INTO library (user_id, work_id, status, favorite, added_at) VALUES (?1, ?2, COALESCE(?3, 'reading'), COALESCE(?4, 0), ?5)
-                 ON CONFLICT(user_id, work_id) DO UPDATE SET status = COALESCE(?3, status), favorite = COALESCE(?4, favorite)",
-                params![uid, work, b.status, b.favorite, now_ms()],
-            )?;
-            library_entries(c, uid, Some(&work))?.pop().ok_or_else(|| ApiError::internal("library entry vanished"))
-        })
-        .await?;
+    let entry = s.db.call(move |c| Ok(set_entry(c, uid, &work, b.status.as_deref(), b.favorite)?)).await?;
     Ok(Json(entry))
+}
+
+fn set_entry(c: &mut Connection, uid: i64, work: &str, status: Option<&str>, favorite: Option<bool>) -> rusqlite::Result<Option<LibraryEntry>> {
+    let tx = c.transaction()?;
+    tx.execute(
+        "INSERT INTO library (user_id, work_id, status, favorite, added_at, listed) VALUES (?1, ?2, COALESCE(?3, 'reading'), COALESCE(?4, 0), ?5, ?3 IS NOT NULL)
+         ON CONFLICT(user_id, work_id) DO UPDATE SET status = COALESCE(?3, status), favorite = COALESCE(?4, favorite),
+             listed = MAX(listed, ?3 IS NOT NULL)",
+        params![uid, work, status, favorite, now_ms()],
+    )?;
+    tx.execute("DELETE FROM library WHERE user_id = ?1 AND work_id = ?2 AND listed = 0 AND favorite = 0", params![uid, work])?;
+    let entry = library_entries(&tx, uid, Some(work))?.pop();
+    tx.commit()?;
+    Ok(entry)
 }
 
 async fn delete_library(State(s): State<AppState>, u: AuthUser, Path(work): Path<String>) -> ApiResult<StatusCode> {
@@ -483,6 +502,31 @@ mod tests {
 
     fn ch(id: &str, number: f64, date: i64, lang: Option<&str>) -> Chapter {
         Chapter { id: id.into(), name: id.into(), number, scanlator: None, lang: lang.map(Into::into), date, ord: (number * 10.0) as i64 + id.len() as i64 }
+    }
+
+    #[tokio::test]
+    async fn heart_only_entries_leave_with_the_heart() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|c| {
+            let u = crate::auth::create_user(c, "ana", "secreto1", false)?;
+            // Solo el corazón: sin estado, y sacárselo la saca de la biblioteca.
+            let e = set_entry(c, u.id, "s1", None, Some(true))?.unwrap();
+            assert_eq!((e.status.as_deref(), e.favorite), (None, true));
+            assert!(set_entry(c, u.id, "s1", None, Some(false))?.is_none());
+            assert!(library_entries(c, u.id, None)?.is_empty());
+            // Corazón y después un estado: sacarle el corazón la deja en su lista.
+            set_entry(c, u.id, "s2", None, Some(true))?;
+            let e = set_entry(c, u.id, "s2", Some("planned"), None)?.unwrap();
+            assert_eq!((e.status.as_deref(), e.favorite), (Some("planned"), true));
+            let e = set_entry(c, u.id, "s2", None, Some(false))?.unwrap();
+            assert_eq!((e.status.as_deref(), e.favorite), (Some("planned"), false));
+            // Con estado desde el principio.
+            let e = set_entry(c, u.id, "s3", Some("reading"), None)?.unwrap();
+            assert_eq!(e.status.as_deref(), Some("reading"));
+            Ok(())
+        })
+        .await
+        .unwrap();
     }
 
     #[tokio::test]
