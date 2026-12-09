@@ -160,6 +160,10 @@ CREATE TABLE ratings (
     r#"
 DELETE FROM ratings WHERE anilist_id IS NULL;
 "#,
+    // 6: lo mismo, ahora que la comparación de títulos no cuenta artículos ("El mago infinito").
+    r#"
+DELETE FROM ratings WHERE anilist_id IS NULL;
+"#,
 ];
 
 #[derive(Clone)]

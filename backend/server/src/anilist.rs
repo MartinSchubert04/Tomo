@@ -341,9 +341,10 @@ impl ScoreMedia {
 }
 
 /// Cuál de las obras que devolvió AniList es la que se llama `title`: la primera con un título
-/// igual (normalizado); si ninguna, la primera muy parecida (casi las mismas palabras: "Solo
-/// Leveling: Ragnarok" y "Solo Leveling - Ragnarok (Official)"). Si no, ninguna: es preferible no
-/// mostrar puntaje a mostrar el de otra obra.
+/// igual (normalizado); si ninguna, la primera muy parecida (casi las mismas palabras, sin contar
+/// artículos ni preposiciones: "Solo Leveling: Ragnarok" y "Solo Leveling - Ragnarok (Official)",
+/// "Mago Infinito" y "El mago infinito"). Si no, ninguna: es preferible no mostrar puntaje a
+/// mostrar el de otra obra.
 pub fn best_match(title: &str, candidates: &[Vec<String>]) -> Option<usize> {
     let want = normalize(title);
     if want.is_empty() {
@@ -352,7 +353,8 @@ pub fn best_match(title: &str, candidates: &[Vec<String>]) -> Option<usize> {
     if let Some(i) = candidates.iter().position(|names| names.iter().any(|n| normalize(n) == want)) {
         return Some(i);
     }
-    let words = |s: &str| s.split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect::<std::collections::HashSet<_>>();
+    const SMALL: &[&str] = &["el", "la", "los", "las", "un", "una", "de", "del", "y", "en", "the", "a", "an", "of", "and", "in"];
+    let words = |s: &str| s.split(' ').filter(|w| !w.is_empty() && !SMALL.contains(w)).map(str::to_string).collect::<std::collections::HashSet<_>>();
     let a = words(&want);
     candidates.iter().position(|names| {
         names.iter().any(|n| {
@@ -471,6 +473,9 @@ mod tests {
         let c = vec![vec!["Na Honjaman Level Up: Ragnarok".to_string(), "Solo Leveling: Ragnarok".to_string()]];
         assert_eq!(best_match("Solo Leveling - Ragnarok (Official)", &c), Some(0));
         assert_eq!(best_match("Solo Leveling", &c), None);
+        let c = vec![vec!["Muhanui Mabeopsa".to_string(), "El mago infinito".to_string()]];
+        assert_eq!(best_match("Mago Infinito", &c), Some(0));
+        assert_eq!(best_match("El mago", &c), None);
     }
 
     #[test]
